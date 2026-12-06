@@ -1,0 +1,58 @@
+name: vanta
+
+services:
+  api:
+    build: .
+    container_name: vanta-api
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8787:8000"
+    volumes:
+      - vanta_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    security_opt:
+      - no-new-privileges:true
+
+  # Optional HTTPS edge. Enable only once api.getvanta.xyz resolves to this
+  # host with the Cloudflare proxy disabled, so Caddy can obtain a certificate
+  # over TLS-ALPN on port 443 (port 80 belongs to 4dots).
+  caddy:
+    image: caddy:2-alpine
+    container_name: vanta-caddy
+    restart: unless-stopped
+    profiles: ["tls"]
+    environment:
+      VANTA_HOST: ${VANTA_HOST:-api.getvanta.xyz}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  vanta_data:
+    name: vanta_data
+  caddy_data:
+    name: vanta_caddy_data
+  caddy_config:
+    name: vanta_caddy_config

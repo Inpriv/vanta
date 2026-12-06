@@ -1,0 +1,1 @@
+"""Vanta cosmetics API."""
