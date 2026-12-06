@@ -25,7 +25,12 @@
 
 <p align="center">
   <img src="web/assets/screenshots/browse.webp" alt="Browsing Modrinth inside Vanta" width="440">
+  <img src="web/assets/screenshots/cosmetics.webp" alt="The Cosmetics page with a live skin preview" width="440">
+</p>
+
+<p align="center">
   <img src="web/assets/screenshots/launching.webp" alt="Launching with live download progress" width="440">
+  <img src="web/assets/screenshots/console.webp" alt="The live game console with level filtering" width="440">
 </p>
 
 ## Features
@@ -49,7 +54,7 @@
 
 ### Privacy
 
-Vanta has **no telemetry and no analytics**. It only contacts Microsoft/Xbox (sign-in), Mojang (game files, Java), the mod loader sites (Fabric, Quilt, Forge, NeoForge), Adoptium (Java fallback), Modrinth (content) and GitHub (update checks, which you can turn off).
+Vanta has **no telemetry and no analytics**. It only contacts Microsoft/Xbox (sign-in), Mojang (game files, Java), the mod loader sites (Fabric, Quilt, Forge, NeoForge), Adoptium (Java fallback), Modrinth (content), GitHub (update checks, which you can turn off) and the Vanta cosmetics API (`api.getvanta.xyz` — only when you open the Cosmetics tab or use the client mod).
 
 ## Download
 
@@ -102,6 +107,8 @@ A build without a client ID still runs; account sign-in is disabled and explaine
 **Do I need a Microsoft account?** Not right now: official builds use offline accounts while Microsoft sign-in is being approved. Once it is available, signing in with the account that owns Minecraft: Java Edition is recommended for online servers, skins and Realms.
 
 **Will I keep my inventory?** Yes. An offline account's UUID is derived from its username (the same scheme vanilla Minecraft uses), so the same name is always the same player.
+
+**Why do I get "Invalid session" when joining a LAN world?** A world opened to LAN verifies joining players with Mojang by default. Official builds use offline accounts while Microsoft sign-in is pending approval, so there is no session to verify yet — restarting will not help. Ask the host to turn authentication off for that LAN world (on Fabric hosts, the [OfflineLAN](https://modrinth.com/project/pimmstPB) mod adds the toggle). Once Microsoft sign-in ships, signed-in Vanta accounts join authenticated LAN worlds and online servers like any premium account.
 
 **Where is my data?** `~/.local/share/vanta` on Linux and `%APPDATA%\Vanta` on Windows. You can change it in Settings → Storage. Settings live in `~/.config/vanta` / `%APPDATA%\Vanta\settings.json`.
 
