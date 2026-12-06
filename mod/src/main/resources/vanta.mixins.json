@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "xyz.vanta.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "AbstractClientPlayerMixin",
+    "MinecraftMixin",
+    "PlayerInfoMixin",
+    "PlayerTabOverlayAccessor",
+    "PlayerTabOverlayMixin"
+  ]
+}

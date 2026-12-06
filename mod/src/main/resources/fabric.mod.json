@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "vanta-client",
+  "version": "0.2.0+26.3",
+  "name": "Vanta Client",
+  "description": "Vanta cosmetics in-game: tab branding, player badges, ping and synced skins.",
+  "authors": ["Inpriv"],
+  "contact": {
+    "homepage": "https://getvanta.xyz",
+    "sources": "https://github.com/Inpriv/vanta"
+  },
+  "license": "GPL-3.0-or-later",
+  "icon": "assets/vanta/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["xyz.vanta.client.VantaClientMod"]
+  },
+  "mixins": ["vanta.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.3-",
+    "java": ">=25"
+  },
+  "recommends": {
+    "fabric-api": "*"
+  }
+}
