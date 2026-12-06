@@ -5838,7 +5838,7 @@ dependencies = [
 
 [[package]]
 name = "vanta-app"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "anyhow",
  "arboard",
@@ -5873,7 +5873,7 @@ dependencies = [
 
 [[package]]
 name = "vanta-core"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "chrono",
  "dirs",
@@ -5901,7 +5901,7 @@ dependencies = [
 
 [[package]]
 name = "vanta-modrinth"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "reqwest",
  "rustls",

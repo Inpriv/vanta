@@ -2,6 +2,21 @@
 
 All notable changes to Vanta are documented here. The format follows [Conventional Commits](https://www.conventionalcommits.org/).
 
+## 0.1.12 (2026-12-06)
+
+### New features
+
+- **Cosmetics**: a new Cosmetics tab picks up your Minecraft account skin, previews it live in Classic or Slim and can upload a custom 64×64 skin, validated and synced to Fabric instances
+- **Vanta Client mod**: an optional Fabric client mod adds the branded tab header, player badges, ping on the tab list and skins shared by other Vanta players; it installs automatically before launching a compatible instance
+- **Cosmetics API**: a small FastAPI + SQLite service stores profiles and skins, tracks presence and serves client mod builds, with PNG validation and rate limiting
+- Local mods now show their own icon, read from the mod jar's `fabric.mod.json` or `quilt.mod.json`
+- Settings gains a Cosmetics section with a toggle for installing the client mod
+
+### Fixes
+
+- Badge labels are centred on both axes
+- Sidebar navigation items are wider and easier to hit, with the Cosmetics tab alongside the others
+
 ## 0.1.11 (2026-10-28)
 
 ### New features
