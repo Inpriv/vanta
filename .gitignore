@@ -14,3 +14,6 @@ __pycache__
 /web/dist
 .DS_Store
 /.wrangler
+
+# Discord webhook URLs (local only)
+webhooks.txt

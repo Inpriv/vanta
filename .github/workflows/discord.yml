@@ -1,0 +1,96 @@
+name: Discord
+
+# Tag releases are announced from the release workflow (the automatic token's
+# release event does not start another run). This workflow covers releases
+# published by hand, issue routing, and one-off posts.
+
+on:
+  release:
+    types: [published]
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Channel to post in
+        type: choice
+        options:
+          - general
+          - announcements
+          - known-issues
+          - screenshots
+        default: general
+      title:
+        description: Embed title
+        required: true
+      message:
+        description: Message body (Discord markdown)
+        required: true
+      url:
+        description: Optional link appended to the message
+        required: false
+      image:
+        description: Optional image URL, useful for screenshots
+        required: false
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  release:
+    name: Release announcement
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_WEBHOOK_CHANGELOG: ${{ secrets.DISCORD_WEBHOOK_CHANGELOG }}
+          DISCORD_WEBHOOK_DOWNLOAD: ${{ secrets.DISCORD_WEBHOOK_DOWNLOAD }}
+          DISCORD_WEBHOOK_ANNOUNCEMENTS: ${{ secrets.DISCORD_WEBHOOK_ANNOUNCEMENTS }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/${{ github.event.release.tag_name }}" > release.json
+          ./scripts/discord.sh release release.json
+
+  issue:
+    name: Issue routing
+    if: github.event_name == 'issues' && github.event.issue.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          DISCORD_WEBHOOK_BUG_REPORTS: ${{ secrets.DISCORD_WEBHOOK_BUG_REPORTS }}
+          DISCORD_WEBHOOK_SUGGESTIONS: ${{ secrets.DISCORD_WEBHOOK_SUGGESTIONS }}
+          DISCORD_WEBHOOK_KNOWN_ISSUES: ${{ secrets.DISCORD_WEBHOOK_KNOWN_ISSUES }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/${{ github.event.issue.number }}" > issue.json
+          if [ "$EVENT_ACTION" = "opened" ]; then
+            ./scripts/discord.sh issue opened issue.json
+          else
+            ./scripts/discord.sh issue "$EVENT_LABEL" issue.json
+          fi
+
+  manual:
+    name: Manual post
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post message
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          DISCORD_TITLE: ${{ inputs.title }}
+          DISCORD_MESSAGE: ${{ inputs.message }}
+          DISCORD_URL: ${{ inputs.url }}
+          DISCORD_IMAGE: ${{ inputs.image }}
+          DISCORD_WEBHOOK_GENERAL: ${{ secrets.DISCORD_WEBHOOK_GENERAL }}
+          DISCORD_WEBHOOK_ANNOUNCEMENTS: ${{ secrets.DISCORD_WEBHOOK_ANNOUNCEMENTS }}
+          DISCORD_WEBHOOK_KNOWN_ISSUES: ${{ secrets.DISCORD_WEBHOOK_KNOWN_ISSUES }}
+          DISCORD_WEBHOOK_SCREENSHOTS: ${{ secrets.DISCORD_WEBHOOK_SCREENSHOTS }}
+        run: ./scripts/discord.sh post "$CHANNEL"

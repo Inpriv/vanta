@@ -195,6 +195,7 @@ jobs:
         env:
           OUTPUT: NOTES.md
       - name: Create release
+        id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -207,6 +208,18 @@ jobs:
           } > BODY.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" artifacts/* --clobber
+            echo "created=false" >> "$GITHUB_OUTPUT"
           else
             gh release create "$TAG" artifacts/* --title "Vanta ${TAG#v}" --notes-file BODY.md
+            echo "created=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Announce on Discord
+        if: steps.release.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DISCORD_WEBHOOK_CHANGELOG: ${{ secrets.DISCORD_WEBHOOK_CHANGELOG }}
+          DISCORD_WEBHOOK_DOWNLOAD: ${{ secrets.DISCORD_WEBHOOK_DOWNLOAD }}
+          DISCORD_WEBHOOK_ANNOUNCEMENTS: ${{ secrets.DISCORD_WEBHOOK_ANNOUNCEMENTS }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          ./scripts/discord.sh release release.json
