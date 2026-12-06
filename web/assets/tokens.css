@@ -13,6 +13,7 @@
   --on-accent: #0b0c0e;
   --accent-soft: rgba(114, 184, 255, 0.14);
   --danger: #ff6b6b;
+  --ok: #3ecf6e;
 
   --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --pixel: "Pixelify Sans", "Inter", ui-sans-serif, system-ui, sans-serif;

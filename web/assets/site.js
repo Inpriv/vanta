@@ -135,6 +135,68 @@
     update();
   }
 
+  // Status board: live health of the cosmetics API, checked from the browser.
+  // The response never contains anything sensitive: status, version, uptime.
+  const statusRow = document.getElementById("status-api");
+  if (statusRow) {
+    const badge = document.getElementById("status-api-badge");
+    const metrics = document.getElementById("status-api-metrics");
+    const note = document.getElementById("status-api-note");
+    const checked = document.getElementById("status-checked");
+    const refresh = document.getElementById("status-refresh");
+    const set = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    const uptime = (seconds) => {
+      const d = Math.floor(seconds / 86400);
+      const h = Math.floor((seconds % 86400) / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      if (d > 0) return `${d} d ${h} h`;
+      if (h > 0) return `${h} h ${m} min`;
+      return `${m} min`;
+    };
+    const stamp = () => {
+      if (checked) checked.textContent = `Last checked ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.`;
+    };
+    const check = async () => {
+      statusRow.classList.remove("is-ok", "is-down");
+      statusRow.classList.add("is-checking");
+      badge.textContent = "Checking…";
+      metrics.hidden = true;
+      note.hidden = true;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const started = performance.now();
+      try {
+        const res = await fetch("https://api.getvanta.xyz/health", { signal: controller.signal, cache: "no-store" });
+        if (!res.ok) throw new Error(res.status);
+        const data = await res.json();
+        const ms = Math.round(performance.now() - started);
+        set("status-api-latency", `${ms} ms`);
+        set("status-api-uptime", uptime(Number(data.uptime_seconds) || 0));
+        set("status-api-version", String(data.api || data.version || "—"));
+        metrics.hidden = false;
+        badge.textContent = "Operational";
+        statusRow.classList.add("is-ok");
+      } catch {
+        badge.textContent = "Unreachable";
+        note.textContent = "Could not reach the API from here. It may be down, or your network or an extension may be blocking it. The launcher will keep retrying on its own.";
+        note.hidden = false;
+        statusRow.classList.add("is-down");
+      } finally {
+        clearTimeout(timer);
+        statusRow.classList.remove("is-checking");
+        stamp();
+      }
+    };
+    refresh.hidden = false;
+    refresh.addEventListener("click", check);
+    // Refresh only while the tab is visible; the fetch is tiny but pointless in the background.
+    setInterval(() => { if (!document.hidden) check(); }, 60000);
+    check();
+  }
+
   if (preferred && !mobile) {
     document.querySelector(`[data-asset="${preferred}"]`)?.classList.add("recommended");
     label.textContent = os === "windows" ? "Download for Windows" : "Download for Linux";
