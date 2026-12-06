@@ -22,6 +22,7 @@ from typing import Any
 
 import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -225,6 +226,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
 
     app = FastAPI(title="Vanta API", version=catalog.SERVER_VERSION, docs_url=None, redoc_url=None, lifespan=lifespan)
+
+    # The static site (getvanta.xyz) shows live API health from the browser.
+    # Launchers are native apps and ignore CORS; only the site origin (and
+    # localhost for site development) may read responses from a browser.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["https://getvanta.xyz"],
+        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+        allow_methods=["GET"],
+        allow_headers=[],
+        max_age=3600,
+    )
 
     @app.middleware("http")
     async def request_log(request: Request, call_next):

@@ -59,6 +59,21 @@ def test_health(client: TestClient):
     assert res.json()["status"] == "ok"
 
 
+def test_health_cors_for_site(client: TestClient):
+    res = client.get("/health", headers={"Origin": "https://getvanta.xyz"})
+    assert res.headers["access-control-allow-origin"] == "https://getvanta.xyz"
+
+    preflight = client.options(
+        "/health",
+        headers={"Origin": "https://getvanta.xyz", "Access-Control-Request-Method": "GET"},
+    )
+    assert preflight.headers["access-control-allow-origin"] == "https://getvanta.xyz"
+
+    # Other origins must not get the header, so browsers block the read.
+    denied = client.get("/health", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in denied.headers
+
+
 def test_device_profile_roundtrip(client: TestClient):
     token = auth(client)
     headers = {"authorization": f"Bearer {token}"}
