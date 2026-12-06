@@ -5,6 +5,7 @@ import { HomePage } from "pages/home.slint";
 import { InstancesPage } from "pages/instances.slint";
 import { InstancePage } from "pages/instance.slint";
 import { BrowsePage } from "pages/browse.slint";
+import { CosmeticsPage } from "pages/cosmetics.slint";
 import { SettingsPage } from "pages/settings.slint";
 import {
     CreateInstanceDialog, ProjectDialog, RenameDialog, ConfirmDialog, IconDialog, LoginDialog, AccountsDialog,
@@ -94,6 +95,7 @@ export component AppWindow inherits Window {
                         : App.page == Page.instances ? "Library"
                         : App.page == Page.instance ? "Library  /  " + App.selected.name
                         : App.page == Page.browse ? "Browse"
+                        : App.page == Page.cosmetics ? "Cosmetics"
                         : "Settings";
                 }
                 Rectangle {
@@ -142,6 +144,12 @@ export component AppWindow inherits Window {
                         height: parent.height;
                         active: App.page == Page.browse;
                         BrowsePage { width: parent.width; height: parent.height; y: (1 - parent.opacity) * 10px; }
+                    }
+                    PageHost {
+                        width: parent.width;
+                        height: parent.height;
+                        active: App.page == Page.cosmetics;
+                        CosmeticsPage { width: parent.width; height: parent.height; y: (1 - parent.opacity) * 10px; }
                     }
                     PageHost {
                         width: parent.width;

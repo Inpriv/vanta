@@ -37,6 +37,7 @@ pub fn bind(ctrl: &Ctrl, ui: &AppWindow) {
     app.set_auto_update_check(s.auto_update_check);
     app.set_software_rendering(s.software_rendering);
     app.set_data_dir(ctrl.shared.launcher.paths.root().display().to_string().into());
+    app.set_cosmetics_install(s.cosmetics_mod);
     apply_theme(ui);
 
     app.on_settings_changed({
@@ -64,6 +65,7 @@ pub fn bind(ctrl: &Ctrl, ui: &AppWindow) {
                 };
                 s.auto_update_check = app.get_auto_update_check();
                 s.software_rendering = app.get_software_rendering();
+                s.cosmetics_mod = app.get_cosmetics_install();
                 s.clone()
             };
             apply_theme(&ui);

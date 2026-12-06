@@ -38,6 +38,20 @@ pub struct Settings {
     pub featured_instance: Option<String>,
     /// Render on the CPU instead of OpenGL (lower memory with some GPU drivers).
     pub software_rendering: bool,
+    /// Base URL of the cosmetics service. `VANTA_API_URL` overrides it at runtime.
+    pub cosmetics_url: Option<String>,
+    /// Install the Vanta client mod into compatible Fabric instances.
+    pub cosmetics_mod: bool,
+}
+
+impl Settings {
+    pub fn cosmetics_base(&self) -> String {
+        std::env::var("VANTA_API_URL")
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .or_else(|| self.cosmetics_url.clone())
+            .unwrap_or_else(|| crate::cosmetics_api::DEFAULT_URL.to_owned())
+    }
 }
 
 impl Default for Settings {
@@ -54,6 +68,8 @@ impl Default for Settings {
             auto_update_check: true,
             featured_instance: None,
             software_rendering: false,
+            cosmetics_url: None,
+            cosmetics_mod: true,
         }
     }
 }

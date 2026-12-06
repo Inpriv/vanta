@@ -43,6 +43,7 @@
 - **Fast downloads**: highly parallel, resumable, retried with backoff, SHA-1 verified, stored once in a shared content-addressed cache.
 - **Live console** with level filtering, search and copy, plus a friendly crash screen that explains common failures.
 - **Instances**: create, duplicate, rename, delete, pick an icon, per-instance memory, JVM arguments, resolution and Java.
+- **Cosmetics**: your Minecraft account skin is picked up automatically, and a custom skin can be uploaded and validated, stored on the Vanta API and synced to Fabric instances. The optional client mod adds a branded tab header, player badges, ping on the tab list and skins other Vanta players uploaded. See [docs/COSMETICS.md](docs/COSMETICS.md).
 - **Signed auto-updates** from GitHub Releases (minisign / Ed25519). Vanta always asks before installing.
 - **Calm, original design**: dark and light themes, six accent colors, smooth 60+ fps motion, and a “Reduce motion” setting.
 

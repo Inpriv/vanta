@@ -4,6 +4,7 @@
 //! into each instance that uses them.
 
 use std::collections::BTreeMap;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -121,6 +122,48 @@ pub fn safe_file_name(name: &str) -> Result<&str> {
         return Err(Error::Instance(format!("invalid file name `{name}`")));
     }
     Ok(name)
+}
+
+/// Read the icon a local mod declares in its Fabric or Quilt metadata.
+///
+/// Mods installed outside Modrinth have no project icon URL, but their jar
+/// usually carries one. Reading it directly keeps the content list useful
+/// offline and gives local builds the same treatment as downloaded ones.
+pub fn local_icon(path: &Path) -> Option<Vec<u8>> {
+    let file = std::fs::File::open(path).ok()?;
+    let mut archive = zip::ZipArchive::new(file).ok()?;
+    for manifest in ["fabric.mod.json", "quilt.mod.json"] {
+        let icon = {
+            let Ok(mut entry) = archive.by_name(manifest) else {
+                continue;
+            };
+            let mut text = String::new();
+            if entry.read_to_string(&mut text).is_err() {
+                continue;
+            }
+            let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+                continue;
+            };
+            value
+                .get("icon")
+                .and_then(|v| v.as_str())
+                .map(|icon| icon.trim_start_matches('/').to_owned())
+        };
+        let Some(icon) = icon else {
+            continue;
+        };
+        if icon.is_empty() || icon.split('/').any(|part| part == "..") {
+            continue;
+        }
+        let Ok(mut file) = archive.by_name(&icon) else {
+            continue;
+        };
+        let mut bytes = Vec::new();
+        if file.read_to_end(&mut bytes).is_ok() {
+            return Some(bytes);
+        }
+    }
+    None
 }
 
 /// The installed content of an instance.
@@ -259,6 +302,7 @@ impl Content<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     fn meta(project: &str, sha1: &str) -> ContentMeta {
         ContentMeta {
@@ -308,5 +352,39 @@ mod tests {
             assert!(safe_file_name(bad).is_err(), "{bad}");
         }
         assert!(safe_file_name("sodium-0.5.jar").is_ok());
+    }
+
+    #[test]
+    fn reads_icon_declared_by_mod_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("vanta.jar");
+        let mut archive = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        let options =
+            zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        archive.start_file("fabric.mod.json", options).unwrap();
+        archive
+            .write_all(br#"{"id":"vanta-client","icon":"assets/vanta/icon.png"}"#)
+            .unwrap();
+        archive.start_file("assets/vanta/icon.png", options).unwrap();
+        archive.write_all(b"icon-bytes").unwrap();
+        archive.finish().unwrap();
+
+        assert_eq!(local_icon(&path), Some(b"icon-bytes".to_vec()));
+    }
+
+    #[test]
+    fn ignores_icon_paths_that_escape_the_jar() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bad.jar");
+        let mut archive = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        let options =
+            zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        archive.start_file("fabric.mod.json", options).unwrap();
+        archive
+            .write_all(br#"{"id":"bad","icon":"../outside.png"}"#)
+            .unwrap();
+        archive.finish().unwrap();
+
+        assert_eq!(local_icon(&path), None);
     }
 }

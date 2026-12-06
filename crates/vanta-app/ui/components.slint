@@ -744,11 +744,15 @@ export component Badge inherits Rectangle {
     border-radius: Radius.sm;
     background: fill;
     t := Text {
+        width: parent.width;
+        height: parent.height;
         text: root.text;
         color: root.text-color;
         font-size: Type.caption;
         font-family: Type.pixel;
         font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 }
 

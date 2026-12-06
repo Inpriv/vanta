@@ -209,8 +209,34 @@ pub fn refresh(ctrl: &Ctrl, id: String, kind: ContentKind) {
                 ctrl.shared.content.lock().unwrap().icons.insert(file, px);
             }
         }
+        let local: Vec<(String, std::path::PathBuf)> = {
+            let s = ctrl.shared.content.lock().unwrap();
+            s.entries
+                .iter()
+                .filter(|e| e.kind == ContentKind::Mod && !s.icons.contains_key(&e.file_name))
+                .map(|e| (e.file_name.clone(), e.path.clone()))
+                .collect()
+        };
+        for (file, path) in local {
+            if let Some(px) = local_icon(path).await {
+                ctrl.shared.content.lock().unwrap().icons.insert(file, px);
+            }
+        }
+        if SERIAL.load(Ordering::Relaxed) != serial {
+            return;
+        }
         push(&ctrl);
     });
+}
+
+async fn local_icon(path: std::path::PathBuf) -> Option<Pixels> {
+    tokio::task::spawn_blocking(move || {
+        let bytes = vanta_core::content::local_icon(&path)?;
+        crate::images::decode_icon(&bytes)
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 async fn enrich(ctrl: &Ctrl, id: &str, kind: ContentKind, entries: &[ContentEntry]) {

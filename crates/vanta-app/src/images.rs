@@ -25,6 +25,19 @@ fn to_pixels(img: image::RgbaImage) -> Pixels {
     SharedPixelBuffer::clone_from_slice(img.as_raw(), img.width(), img.height())
 }
 
+/// Decode an icon that is already in memory, such as one embedded in a mod jar.
+pub(crate) fn decode_icon(bytes: &[u8]) -> Option<Pixels> {
+    let img = image::load_from_memory(bytes).ok()?;
+    let img = if img.width() > ICON_SIZE || img.height() > ICON_SIZE {
+        img.thumbnail(ICON_SIZE, ICON_SIZE)
+    } else {
+        img
+    };
+    let mut img = img.to_rgba8();
+    crate::rounded::round_corners(&mut img, crate::rounded::ICON_ROUNDING);
+    Some(to_pixels(img))
+}
+
 impl ImageCache {
     pub fn new(dir: PathBuf, client: reqwest::Client) -> Self {
         Self {
@@ -59,19 +72,9 @@ impl ImageCache {
             return Some(p.clone());
         }
         let bytes = self.bytes(url).await?;
-        let pixels = tokio::task::spawn_blocking(move || {
-            let img = image::load_from_memory(&bytes).ok()?;
-            let img = if img.width() > ICON_SIZE || img.height() > ICON_SIZE {
-                img.thumbnail(ICON_SIZE, ICON_SIZE)
-            } else {
-                img
-            };
-            let mut img = img.to_rgba8();
-            crate::rounded::round_corners(&mut img, crate::rounded::ICON_ROUNDING);
-            Some(to_pixels(img))
-        })
-        .await
-        .ok()??;
+        let pixels = tokio::task::spawn_blocking(move || decode_icon(&bytes))
+            .await
+            .ok()??;
         let mut mem = self.memory.lock().unwrap();
         if mem.len() > MEMORY_LIMIT {
             mem.clear();

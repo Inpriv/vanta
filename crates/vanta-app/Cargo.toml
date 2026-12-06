@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1.0.104"
 arboard = { version = "3.7.0", default-features = false }
+base64 = "0.22.1"
 chrono = "0.4.45"
 dirs = "7.0.0"
 flate2 = "1.1.10"
@@ -25,7 +26,7 @@ image = { version = "0.25.9", default-features = false, features = ["png", "jpeg
 keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 minisign-verify = "0.3.0"
 open = "5.4.5"
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "json", "stream", "http2"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "json", "stream", "http2", "multipart"] }
 rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"] }
 semver = "1.0.28"
 serde = { version = "1.0.229", features = ["derive"] }

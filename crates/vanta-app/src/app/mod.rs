@@ -8,6 +8,7 @@ mod accounts;
 mod browse;
 mod console;
 mod content;
+mod cosmetics;
 mod instances;
 mod launch;
 mod prefs;
@@ -43,6 +44,7 @@ pub struct Shared {
     pub manifest: Mutex<Option<Arc<VersionManifest>>>,
     pub browse: Mutex<browse::BrowseState>,
     pub content: Mutex<content::ContentState>,
+    pub cosmetics: Mutex<cosmetics::CosmeticsState>,
     pub update: Mutex<Option<update::Release>>,
     pub quit_when_idle: std::sync::atomic::AtomicBool,
 }
@@ -63,6 +65,7 @@ impl Shared {
             manifest: Mutex::default(),
             browse: Mutex::default(),
             content: Mutex::default(),
+            cosmetics: Mutex::default(),
             update: Mutex::default(),
             quit_when_idle: Default::default(),
         }
@@ -130,6 +133,7 @@ pub fn setup(ui: &AppWindow, shared: Arc<Shared>, rt: tokio::runtime::Handle) ->
     accounts::bind(&ctrl, ui);
     browse::bind(&ctrl, ui);
     content::bind(&ctrl, ui);
+    cosmetics::bind(&ctrl, ui);
     console::bind(&ctrl, ui);
     launch::bind(&ctrl, ui);
     update::bind(&ctrl, ui);

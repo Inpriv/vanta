@@ -1,6 +1,6 @@
 // Data shared between Rust and the UI, plus every callback the UI can invoke.
 
-export enum Page { home, instances, instance, browse, settings }
+export enum Page { home, instances, instance, browse, cosmetics, settings }
 
 export struct InstanceItem {
     id: string,
@@ -223,6 +223,27 @@ export global App {
     in property <bool> crash-has-report;
     callback open-crash-report();
     callback copy-crash();
+
+    // ---- cosmetics ----
+    in property <bool> cosmetics-loading: false;
+    in property <bool> cosmetics-busy: false;
+    in property <string> cosmetics-error;
+    in property <string> cosmetics-status: "Not synced";
+    in property <string> cosmetics-account;
+    in property <string> cosmetics-model: "classic";
+    in-out property <int> cosmetics-model-index: 0;
+    in property <string> cosmetics-updated;
+    in property <bool> cosmetics-has-skin: false;
+    in property <bool> cosmetics-api-skin: false;
+    in property <bool> cosmetics-account-skin: false;
+    in property <bool> cosmetics-account-shared: false;
+    in property <image> cosmetics-preview;
+    in-out property <bool> cosmetics-install: true;
+    callback cosmetics-refresh();
+    callback cosmetics-import();
+    callback cosmetics-use-account();
+    callback cosmetics-remove();
+    callback cosmetics-set-model(string);
 
     // ---- settings ----
     in-out property <int> theme-index: 0;

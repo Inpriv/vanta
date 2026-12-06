@@ -1,6 +1,12 @@
 /target
 **/*.rs.bk
 /dist
+/mod/build
+/mod/dist
+__pycache__
+*.pyc
+.pytest_cache
+/server/.venv
 .env
 *.minisign.key
 *.key

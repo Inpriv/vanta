@@ -1,0 +1,273 @@
+import { Theme, Type, Space, Radius, Motion } from "../theme.slint";
+import {
+    Button, ButtonKind, Segmented, Card, FieldRow, Divider, SectionTitle, ScrollArea, Badge, Icon
+} from "../components.slint";
+import { App } from "../state.slint";
+
+component Section inherits VerticalLayout {
+    in property <string> title;
+    spacing: Space.s3;
+    SectionTitle { text: root.title; }
+    Card {
+        VerticalLayout {
+            padding-left: Space.s5;
+            padding-right: Space.s5;
+            padding-top: Space.s1;
+            padding-bottom: Space.s1;
+            @children
+        }
+    }
+}
+
+export component CosmeticsPage inherits Rectangle {
+    ScrollArea {
+        width: parent.width;
+        height: parent.height;
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            padding: Space.s8;
+            padding-top: Space.s4;
+            spacing: Space.s6;
+            alignment: start;
+
+            HorizontalLayout {
+                spacing: Space.s4;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Space.s1;
+                    Text {
+                        text: "Cosmetics";
+                        color: Theme.text;
+                        font-family: Type.pixel;
+                        font-size: Type.display;
+                        font-weight: 700;
+                        letter-spacing: -0.4px;
+                    }
+                    Text {
+                        text: "Your skin, badge and name plate, shared with every Vanta player.";
+                        color: Theme.text-muted;
+                        font-size: Type.small;
+                        wrap: word-wrap;
+                    }
+                }
+                Button {
+                    y: (parent.height - self.height) / 2;
+                    text: "Refresh";
+                    icon: @image-url("../icons/px/refresh.png");
+                    has-icon: true;
+                    enabled: !App.cosmetics-loading && !App.cosmetics-busy;
+                    loading: App.cosmetics-loading;
+                    clicked => { App.cosmetics-refresh(); }
+                }
+            }
+
+            if App.cosmetics-error != "" : Rectangle {
+                height: 40px;
+                border-radius: Radius.md;
+                background: Theme.danger.with-alpha(Theme.dark ? 0.18 : 0.10);
+                border-width: 1px;
+                border-color: Theme.danger.with-alpha(0.4);
+                Text {
+                    x: Space.s4;
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width - 2 * Space.s4;
+                    text: App.cosmetics-error;
+                    color: Theme.text;
+                    font-size: Type.small;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Space.s6;
+                alignment: start;
+
+                Card {
+                    width: 228px;
+                    VerticalLayout {
+                        padding: Space.s5;
+                        spacing: Space.s4;
+
+                        VerticalLayout {
+                            spacing: Space.s2;
+                            alignment: center;
+                            Text {
+                                text: App.cosmetics-account == "" ? "No account" : App.cosmetics-account;
+                                color: Theme.text;
+                                font-family: Type.pixel;
+                                font-size: Type.title;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                overflow: elide;
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                Badge {
+                                    text: App.cosmetics-status;
+                                    text-color: App.cosmetics-has-skin ? Theme.accent : Theme.text-muted;
+                                    fill: App.cosmetics-has-skin ? Theme.accent.with-alpha(0.16) : Theme.surface-2;
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 196px;
+                            border-radius: Radius.lg;
+                            background: @radial-gradient(circle, Theme.accent.with-alpha(Theme.dark ? 0.22 : 0.14) 0%, transparent 72%);
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            if App.cosmetics-has-skin : Image {
+                                width: 96px;
+                                height: 192px;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                source: App.cosmetics-preview;
+                                image-rendering: pixelated;
+                            }
+                            if !App.cosmetics-has-skin : VerticalLayout {
+                                width: parent.width;
+                                height: parent.height;
+                                alignment: center;
+                                padding-left: Space.s4;
+                                padding-right: Space.s4;
+                                spacing: Space.s3;
+                                HorizontalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 56px;
+                                        height: 56px;
+                                        border-radius: 28px;
+                                        background: Theme.surface-2;
+                                        border-width: 1px;
+                                        border-color: Theme.border;
+                                        Icon {
+                                            size: 32px;
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            source: @image-url("../icons/px/user.png");
+                                            colorize: Theme.text-faint;
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    spacing: Space.s1;
+                                    alignment: center;
+                                    Text {
+                                        text: "No skin yet";
+                                        color: Theme.text;
+                                        font-size: Type.body;
+                                        font-weight: 500;
+                                        horizontal-alignment: center;
+                                    }
+                                    Text {
+                                        text: App.cosmetics-account == "" ? "Link an account to load your Minecraft skin." : "Upload a PNG to use a custom skin.";
+                                        color: Theme.text-faint;
+                                        font-size: Type.caption;
+                                        horizontal-alignment: center;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+
+                        if App.cosmetics-account == "" : Button {
+                            text: "Add account";
+                            icon: @image-url("../icons/px/user.png");
+                            has-icon: true;
+                            kind: ButtonKind.primary;
+                            stretch: true;
+                            clicked => { App.accounts-open = true; }
+                        }
+                        if App.cosmetics-account != "" : HorizontalLayout {
+                            alignment: center;
+                            spacing: Space.s2;
+                            Badge {
+                                text: App.cosmetics-model == "slim" ? "Slim model" : "Classic model";
+                                fill: Theme.accent.with-alpha(0.16);
+                                text-color: Theme.accent;
+                            }
+                            if App.cosmetics-updated != "" : Badge {
+                                text: App.cosmetics-updated;
+                            }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Space.s6;
+
+                    Section {
+                        title: "SKIN";
+                        FieldRow {
+                            label: "Model";
+                            HorizontalLayout {
+                                Segmented {
+                                    y: (parent.height - self.height) / 2;
+                                    options: ["Classic", "Slim"];
+                                    item-width: 92px;
+                                    current <=> App.cosmetics-model-index;
+                                    selected(index) => {
+                                        App.cosmetics-set-model(index == 1 ? "slim" : "classic");
+                                    }
+                                }
+                            }
+                        }
+                        Divider { }
+                        VerticalLayout {
+                            vertical-stretch: 1;
+                            alignment: center;
+                            padding: Space.s5;
+                            spacing: Space.s3;
+                            Text {
+                                text: App.cosmetics-account == "" ? "Add an account to use your Minecraft skin." : "Your Minecraft account skin is used automatically.";
+                                color: Theme.text;
+                                font-size: Type.body;
+                                font-weight: 500;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: "Upload a 64×64 PNG (or the legacy 64×32) to use a custom skin instead.";
+                                color: Theme.text-muted;
+                                font-size: Type.small;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                padding-top: Space.s1;
+                                spacing: Space.s2;
+                                Button {
+                                    text: "Upload skin";
+                                    icon: @image-url("../icons/px/upload.png");
+                                    has-icon: true;
+                                    kind: ButtonKind.primary;
+                                    enabled: !App.cosmetics-busy && App.cosmetics-account != "";
+                                    loading: App.cosmetics-busy;
+                                    clicked => { App.cosmetics-import(); }
+                                }
+                                if App.cosmetics-account-skin && !App.cosmetics-api-skin : Button {
+                                    text: "Use account skin";
+                                    kind: ButtonKind.secondary;
+                                    enabled: !App.cosmetics-busy;
+                                    clicked => { App.cosmetics-use-account(); }
+                                }
+                                if App.cosmetics-api-skin : Button {
+                                    text: "Revert";
+                                    icon: @image-url("../icons/px/refresh.png");
+                                    has-icon: true;
+                                    kind: ButtonKind.ghost;
+                                    enabled: !App.cosmetics-busy;
+                                    clicked => { App.cosmetics-remove(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

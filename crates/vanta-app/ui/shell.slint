@@ -83,7 +83,7 @@ component NavItem inherits Rectangle {
     in property <bool> active;
     callback clicked();
 
-    width: 56px;
+    width: 64px;
     height: 52px;
     border-radius: Radius.md;
     background: active ? Theme.accent-soft : ta.pressed ? Theme.surface-3 : ta.has-hover ? Theme.surface-2 : transparent;
@@ -130,7 +130,7 @@ component NavItem inherits Rectangle {
     }
     // Active marker
     Rectangle {
-        x: -8px;
+        x: -4px;
         width: 3px;
         height: root.active ? 20px : 0px;
         y: (root.height - self.height) / 2;
@@ -228,6 +228,18 @@ export component Sidebar inherits Rectangle {
                 clicked => {
                     App.page = Page.browse;
                     App.search();
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            NavItem {
+                icon: @image-url("icons/px/sparkle.png");
+                label: "Cosmetics";
+                active: App.page == Page.cosmetics;
+                clicked => {
+                    App.page = Page.cosmetics;
+                    App.cosmetics-refresh();
                 }
             }
         }

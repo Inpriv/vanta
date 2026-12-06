@@ -300,6 +300,19 @@ export component SettingsPage inherits Rectangle {
             }
 
             Section {
+                title: "COSMETICS";
+                FieldRow {
+                    label: "Install client mod";
+                    hint: "Adds badges, ping and synced skins to Fabric instances.";
+                    Toggle {
+                        y: (parent.height - self.height) / 2;
+                        checked <=> App.cosmetics-install;
+                        toggled => { App.settings-changed(); }
+                    }
+                }
+            }
+
+            Section {
                 title: "STORAGE";
                 FieldRow {
                     label: "Data folder";

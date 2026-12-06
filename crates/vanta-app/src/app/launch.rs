@@ -116,6 +116,19 @@ async fn run(ctrl: &Ctrl, id: &str) -> anyhow::Result<()> {
     }
 
     let settings = ctrl.settings();
+    if settings.cosmetics_mod {
+        // A missing or slow cosmetics service must never hold up the launch.
+        match tokio::time::timeout(
+            std::time::Duration::from_secs(12),
+            super::cosmetics::ensure_mod(ctrl, id),
+        )
+        .await
+        {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => tracing::warn!(%error, "could not install the Vanta client mod"),
+            Err(_) => tracing::warn!("timed out installing the Vanta client mod"),
+        }
+    }
     let global = GlobalLaunchSettings {
         memory_mb: settings.default_memory_mb,
         java_path: settings.java_path.clone(),
