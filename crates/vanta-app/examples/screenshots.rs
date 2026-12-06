@@ -200,6 +200,36 @@ fn fill(ui: &AppWindow) {
 
     let projects = [
         (
+            "distanthorizons",
+            "Distant Horizons",
+            "jeseibel",
+            "Massively increase render distance without harming performance.",
+            "39.0M",
+            "Utility",
+            [90, 170, 220],
+            [30, 80, 140],
+        ),
+        (
+            "xaeros-minimap",
+            "Xaero's Minimap",
+            "thexaero",
+            "Displays a map of the nearby world terrain, players and mobs.",
+            "123.5M",
+            "Utility",
+            [240, 205, 115],
+            [165, 115, 35],
+        ),
+        (
+            "jei",
+            "Just Enough Items (JEI)",
+            "mezz",
+            "View items and recipes.",
+            "88.2M",
+            "Utility",
+            [150, 200, 255],
+            [60, 90, 200],
+        ),
+        (
             "sodium",
             "Sodium",
             "jellysquid3",
@@ -208,26 +238,6 @@ fn fill(ui: &AppWindow) {
             "Optimization",
             [120, 220, 170],
             [40, 120, 90],
-        ),
-        (
-            "iris",
-            "Iris Shaders",
-            "coderbot",
-            "A shaders mod compatible with OptiFine shader packs.",
-            "48.1M",
-            "Decoration · Optimization",
-            [140, 120, 255],
-            [60, 40, 180],
-        ),
-        (
-            "lithium",
-            "Lithium",
-            "jellysquid3",
-            "No-compromises game logic optimization.",
-            "36.9M",
-            "Optimization",
-            [255, 200, 120],
-            [200, 110, 40],
         ),
         (
             "modmenu",
@@ -249,16 +259,6 @@ fn fill(ui: &AppWindow) {
             [220, 200, 160],
             [140, 110, 70],
         ),
-        (
-            "entityculling",
-            "Entity Culling",
-            "tr7zw",
-            "Skips rendering entities that are not visible.",
-            "30.2M",
-            "Optimization",
-            [255, 140, 170],
-            [190, 50, 100],
-        ),
     ];
     let items: Vec<ProjectItem> = projects
         .iter()
@@ -272,7 +272,7 @@ fn fill(ui: &AppWindow) {
             categories: (*c).into(),
             icon: project_icon(slug, *c1, *c2),
             has_icon: true,
-            installed: i == 4,
+            installed: i == 5,
             installing: false,
         })
         .collect();
@@ -280,19 +280,24 @@ fn fill(ui: &AppWindow) {
     app.set_projects_total("41,203 results".into());
     app.set_browse_categories(ModelRc::new(VecModel::from(vec!["All categories".into()])));
 
-    let content: Vec<ContentItem> = projects
+    // Distant Horizons, Xaero's Minimap, Sodium (shown disabled) and Mod
+    // Menu. Indices point into `projects`.
+    let content_from = [0usize, 1, 3, 4];
+    let content: Vec<ContentItem> = content_from
         .iter()
-        .take(4)
         .enumerate()
-        .map(|(i, (slug, t, _, _, _, _, c1, c2))| ContentItem {
-            file_name: format!("{i}.jar").into(),
-            title: (*t).into(),
-            subtitle: format!("0.{}.{} · {}.jar", 5 + i, i, t.to_lowercase().replace(' ', "-")).into(),
-            icon: project_icon(slug, *c1, *c2),
-            has_icon: true,
-            enabled: i != 2,
-            has_update: i == 1,
-            updating: false,
+        .map(|(i, pi)| {
+            let (slug, t, _, _, _, _, c1, c2) = &projects[*pi];
+            ContentItem {
+                file_name: format!("{i}.jar").into(),
+                title: (*t).into(),
+                subtitle: format!("0.{}.{} · {}.jar", 5 + i, i, t.to_lowercase().replace(' ', "-")).into(),
+                icon: project_icon(slug, *c1, *c2),
+                has_icon: true,
+                enabled: i != 2,
+                has_update: i == 1,
+                updating: false,
+            }
         })
         .collect();
     app.set_content(ModelRc::new(VecModel::from(content)));
@@ -467,7 +472,8 @@ fn main() {
     if only.as_deref().is_none_or(|o| o == "project") {
         app.set_page(Page::Browse);
         app.set_console_open(false);
-        let first = app.get_projects().row_data(0).unwrap();
+        // The dialog body describes Sodium, so open the Sodium row.
+        let first = app.get_projects().row_data(3).unwrap();
         app.set_project(first);
         app.set_project_body("Sodium is a powerful rendering engine for Minecraft which greatly improves frame rates and stuttering while fixing many graphical issues.\n\n• Faster chunk rendering\n• Lower memory use".into());
         app.set_project_open(true);

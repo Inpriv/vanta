@@ -23,15 +23,18 @@
   <img src="web/assets/screenshots/home.webp" alt="Vanta home screen" width="900">
 </p>
 
-<p align="center">
-  <img src="web/assets/screenshots/browse.webp" alt="Browsing Modrinth inside Vanta" width="440">
-  <img src="web/assets/screenshots/cosmetics.webp" alt="The Cosmetics page with a live skin preview" width="440">
-</p>
-
-<p align="center">
-  <img src="web/assets/screenshots/launching.webp" alt="Launching with live download progress" width="440">
-  <img src="web/assets/screenshots/console.webp" alt="The live game console with level filtering" width="440">
-</p>
+<div align="center">
+  <table>
+    <tr>
+      <td><img src="web/assets/screenshots/browse.webp" alt="Browsing Modrinth inside Vanta"></td>
+      <td><img src="web/assets/screenshots/cosmetics.webp" alt="The Cosmetics page with a live skin preview"></td>
+    </tr>
+    <tr>
+      <td><img src="web/assets/screenshots/launching.webp" alt="Launching with live download progress"></td>
+      <td><img src="web/assets/screenshots/console.webp" alt="The live game console with level filtering"></td>
+    </tr>
+  </table>
+</div>
 
 ## Features
 
