@@ -239,6 +239,12 @@ code { border-radius: var(--r-sm); }
 .btn.is-disabled svg { display: none; }
 .footer .footer-tag { color: var(--accent); }
 
+/* 404 */
+.notfound { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: var(--s4); text-align: center; padding: 16px; }
+.notfound h1 { font-family: var(--pixel); font-weight: 600; font-size: clamp(72px, 18vw, 128px); line-height: 1; }
+.notfound p { color: var(--text-muted); margin: 0; max-width: 40ch; }
+.notfound-actions { display: flex; gap: var(--s3); flex-wrap: wrap; justify-content: center; margin-top: var(--s2); }
+
 /* Status */
 .status-board { display: grid; gap: var(--s3); }
 .status-row {
@@ -280,7 +286,9 @@ code { border-radius: var(--r-sm); }
 .status-checked { color: var(--text-faint); font-size: var(--fs-small); }
 @media (max-width: 720px) {
   .status-row { padding: var(--s4); }
-  .status-head { align-items: flex-start; }
-  .status-badge { margin-top: 2px; }
+  /* The long description wraps badly on narrow screens: keep just the host. */
+  .status-desc-what { display: none; }
+  .status-head { align-items: center; }
+  .status-badge { margin-top: 0; }
   .status-metrics { grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 }

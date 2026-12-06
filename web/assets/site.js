@@ -207,6 +207,19 @@
     .then((release) => {
       const version = String(release.tag_name || "").replace(/^v/, "");
       document.getElementById("release-line").textContent = `Version ${version} · released ${new Date(release.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}.`;
+      // Keep the SoftwareApplication structured data at the released version.
+      const ld = document.getElementById("ld-json");
+      if (ld) {
+        try {
+          const data = JSON.parse(ld.textContent);
+          const app = (data["@graph"] || []).find((node) => node["@type"] === "SoftwareApplication");
+          if (app && version) {
+            app.softwareVersion = version;
+            app.dateModified = release.published_at ? String(release.published_at).slice(0, 10) : app.dateModified;
+            ld.textContent = JSON.stringify(data);
+          }
+        } catch { /* static fallback is fine */ }
+      }
       for (const [key, test] of Object.entries(matchers)) {
         const asset = (release.assets || []).find((a) => test(a.name));
         const link = document.querySelector(`[data-asset="${key}"]`);
