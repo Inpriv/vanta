@@ -24,21 +24,14 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Optional HTTPS edge. Enable only once api.getvanta.xyz resolves to this
-  # host with the Cloudflare proxy disabled, so Caddy can obtain a certificate
-  # over TLS-ALPN on port 443 (port 80 belongs to 4dots).
+  # Internal proxy for the tunnel. Publishes nothing on the host.
   caddy:
     image: caddy:2-alpine
     container_name: vanta-caddy
     restart: unless-stopped
-    profiles: ["tls"]
-    environment:
-      VANTA_HOST: ${VANTA_HOST:-api.getvanta.xyz}
     depends_on:
       api:
         condition: service_healthy
-    ports:
-      - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -48,6 +41,25 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  # Outbound-only connection to Cloudflare. Its routes live in the Cloudflare
+  # dashboard (tunnel "vanta"). The token sits outside this directory, so a
+  # sync of the code can neither delete it nor hand it to the API container.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.1
+    container_name: vanta-tunnel
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    env_file: ${VANTA_TUNNEL_ENV:-/etc/vanta/tunnel.env}
+    depends_on:
+      - caddy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   vanta_data:

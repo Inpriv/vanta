@@ -7,19 +7,29 @@ FastAPI service for profiles, skins, presence and client builds.
 ```sh
 cp .env.example .env
 # fill VANTA_SECRET (>= 32 chars) and VANTA_ADMIN_TOKEN
-docker compose up -d --build
+docker compose up -d --build api
 curl http://127.0.0.1:8787/health
 ```
 
-The API binds to `127.0.0.1:8787`. Public HTTPS is handled by the optional
-Caddy service:
+The API binds to `127.0.0.1:8787`. That is enough for development.
 
-```sh
-VANTA_HOST=api.getvanta.xyz docker compose --profile tls up -d
+## Public HTTPS
+
+In production a Cloudflare Tunnel carries the traffic, so the host publishes no
+ports and needs no certificate:
+
+```
+visitor -> Cloudflare -> cloudflared -> caddy:8080 -> api:8000
 ```
 
-The hostname must point at this machine with the Cloudflare proxy disabled so
-the TLS-ALPN challenge can complete on port 443. Port 80 is not used.
+1. Create a tunnel and route your hostname to `http://caddy:8080`.
+2. Put its token in `/etc/vanta/tunnel.env` as `TUNNEL_TOKEN=...`, mode `600`.
+   `VANTA_TUNNEL_ENV` in `.env` points somewhere else if you prefer.
+3. `docker compose up -d --build`
+
+Caddy stays in the path to pass on the visitor's address from
+`CF-Connecting-IP`. The API rate-limits on the first `X-Forwarded-For` entry,
+and behind Cloudflare that entry is whatever the visitor sent.
 
 Data is kept in the `vanta_data` volume. Back it up with:
 

@@ -1,6 +1,14 @@
-{$VANTA_HOST:api.getvanta.xyz} {
+# Internal proxy between the Cloudflare Tunnel and the API. Nothing is published
+# on the host: cloudflared reaches it over the Compose network.
+#
+# CF-Connecting-IP is set by Cloudflare itself. The API rate-limits on the first
+# X-Forwarded-For entry, which a visitor could otherwise fake.
+:8080 {
 	encode zstd gzip
-	reverse_proxy api:8000
+	reverse_proxy api:8000 {
+		header_up X-Forwarded-For {header.CF-Connecting-IP}
+		header_up X-Forwarded-Proto https
+	}
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff

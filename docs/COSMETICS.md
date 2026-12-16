@@ -68,16 +68,10 @@ volume. Publishing replaces older rows for the same game version and loader.
 
 ### HTTPS
 
-The `caddy` service is behind the `tls` profile:
-
-```sh
-VANTA_HOST=api.getvanta.xyz docker compose --profile tls up -d
-```
-
-`api.getvanta.xyz` must resolve directly to the host (Cloudflare proxy off) so
-Caddy can complete TLS-ALPN on port 443. Port 80 is left alone. During testing
-without a DNS record, `VANTA_HOST=<ip>.sslip.io` gives a trusted certificate
-without touching any zone.
+`api.getvanta.xyz` is served through a Cloudflare Tunnel. The host publishes no
+ports; `cloudflared` connects out and hands requests to an internal Caddy, which
+passes on the visitor's address. Setup is in
+[`server/README.md`](../server/README.md#public-https).
 
 ## Client mod
 
