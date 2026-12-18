@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy — Vanta</title>
+  <meta name="description" content="What the Vanta Minecraft launcher, its cosmetics service and this website send, store and share.">
+  <meta name="theme-color" content="#0b0c0e">
+  <link rel="canonical" href="https://getvanta.xyz/privacy">
+  <link rel="icon" href="/favicon.ico?v=0.1.12g" sizes="any">
+  <link rel="icon" href="/assets/favicon-32.png?v=0.1.12g" sizes="32x32" type="image/png">
+  <link rel="stylesheet" href="/assets/tokens.css?v=0.1.12g">
+  <link rel="stylesheet" href="/assets/site.css?v=0.1.12g">
+  <style>
+    .doc { padding-block: var(--s16) var(--s24); max-width: 760px; }
+    .doc h1 { font-size: var(--fs-title); margin-bottom: var(--s3); }
+    .doc h2 { font-size: var(--fs-subtitle); margin: var(--s12) 0 var(--s4); }
+    .doc p, .doc li { color: var(--text-muted); font-size: var(--fs-body); line-height: 1.65; }
+    .doc ul { padding-left: 1.2em; }
+    .doc li { margin-bottom: var(--s2); }
+    .doc strong { color: var(--text); }
+    .doc .meta { color: var(--text-faint); font-size: var(--fs-small); }
+    .doc table { width: 100%; border-collapse: collapse; margin-block: var(--s4); font-size: var(--fs-small); }
+    .doc th, .doc td { text-align: left; vertical-align: top; padding: var(--s3); border-bottom: 1px solid var(--border); color: var(--text-muted); }
+    .doc th { color: var(--text); }
+    .doc-nav { display: flex; align-items: center; gap: var(--s4); }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner doc-nav">
+      <a class="brand" href="/" aria-label="Vanta home">
+        <img class="pixel" src="/assets/logo-px.png?v=0.1.12g" width="28" height="28" alt="">
+        <span>Vanta</span>
+      </a>
+      <a class="btn btn-small" style="margin-left:auto" href="/#download">Download</a>
+    </div>
+  </header>
+
+  <main id="main" class="wrap doc">
+    <h1>Privacy policy</h1>
+    <p class="meta">Last updated 18 December 2026</p>
+
+    <p>Vanta is a free, open-source Minecraft: Java Edition launcher maintained by
+      <a href="https://github.com/Inpriv">Inpriv</a>. This page explains what the launcher, the optional
+      cosmetics service at <code>api.getvanta.xyz</code> and this website send, store and share. The source
+      code of all three is public at <a href="https://github.com/Inpriv/vanta">github.com/Inpriv/vanta</a>,
+      so every statement here can be checked.</p>
+
+    <h2>In short</h2>
+    <ul>
+      <li><strong>No telemetry, analytics, tracking or ads.</strong> Vanta does not report usage, crashes or hardware details to anyone.</li>
+      <li>The launcher only contacts other servers to do what you ask: sign in, download the game, mods and Java, and check for updates.</li>
+      <li>The optional <strong>cosmetics</strong> feature stores your Minecraft username, UUID and uploaded skin on our server, and the in-game client mod reports when you are online.</li>
+      <li>We never sell or share your data, and we never see your Microsoft password.</li>
+    </ul>
+
+    <h2>What stays on your computer</h2>
+    <p>Instances, game files, mods, settings and logs are stored in Vanta's data folder (on Linux
+      <code>~/.local/share/vanta</code> and <code>~/.config/vanta</code>, on Windows <code>%APPDATA%\Vanta</code>).
+      Sign-in tokens for Microsoft, Minecraft and the cosmetics service are kept in your operating system's
+      keychain, never in plain files, and are removed from logs. Nothing in this folder is uploaded.
+      Uninstalling Vanta and deleting the folder removes it.</p>
+
+    <h2>Servers the launcher contacts</h2>
+    <p>Each of these receives your IP address and Vanta's version (in the user agent), as any download would.
+      Their own privacy policies apply.</p>
+    <table>
+      <thead><tr><th>When</th><th>Server</th><th>What is sent</th></tr></thead>
+      <tbody>
+        <tr><td>You sign in with a Microsoft account</td><td>Microsoft, Xbox Live and Minecraft services</td><td>The standard Microsoft sign-in flow. You sign in on Microsoft's own page; Vanta receives tokens, not your password.</td></tr>
+        <tr><td>You install or launch a game version</td><td>Mojang (<code>piston-meta.mojang.com</code>, <code>libraries.minecraft.net</code>, <code>resources.download.minecraft.net</code>)</td><td>Requests for game files.</td></tr>
+        <tr><td>You use a mod loader</td><td>Fabric, Quilt, Forge or NeoForge servers</td><td>Requests for loader files.</td></tr>
+        <tr><td>Java is needed</td><td>Adoptium (<code>api.adoptium.net</code>)</td><td>Your operating system and architecture, to pick a Java build.</td></tr>
+        <tr><td>You browse or install mods and modpacks</td><td>Modrinth (<code>api.modrinth.com</code>, <code>cdn.modrinth.com</code>)</td><td>Your searches and the projects you open or install.</td></tr>
+        <tr><td>On start, if “Check for updates on start” is on (default; can be turned off in Settings)</td><td>GitHub (<code>api.github.com</code>)</td><td>A request for the latest release. Updates are only installed after you confirm.</td></tr>
+        <tr><td>Cosmetics, see below</td><td>Vanta (<code>api.getvanta.xyz</code>)</td><td>See below.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Cosmetics service</h2>
+    <p>The cosmetics service lets you show a custom skin and a Vanta badge to other Vanta players. It is run by
+      the Vanta maintainer on a self-hosted server, reached through Cloudflare.</p>
+    <ul>
+      <li><strong>Cosmetics page.</strong> When you open it while signed in, the launcher sends your Minecraft
+        <strong>username and UUID</strong> to create a profile. If you upload a skin or sync your account skin,
+        the <strong>skin image</strong> and your chosen model (classic or slim) are stored.</li>
+      <li><strong>Public by design.</strong> Your username, skin, model and badge can be looked up by UUID, so
+        other players' clients can show them. Do not upload a skin you do not want others to see.</li>
+      <li><strong>Client mod.</strong> If “Install client mod” is on (default; can be turned off in Settings → Cosmetics),
+        launching a Fabric or Quilt instance asks the service whether a mod build exists for that game version
+        and installs it. While you play, the mod reports your <strong>UUID, username, mod version, game version
+        and loader</strong> about once a minute so others can see that you use Vanta. This online status is
+        deleted after 30 days without activity. The mod can also be disabled in
+        <code>config/vanta/config.json</code> inside the instance.</li>
+      <li><strong>Server logs.</strong> Each request is logged with its method, path, status, duration and your
+        IP address, to fight abuse and fix problems. Logs are rotated automatically and kept only until they
+        are overwritten (at most a few tens of megabytes).</li>
+      <li><strong>Deleting your data.</strong> You can remove your skin from the Cosmetics page at any time. To
+        delete your whole profile, contact us (below) with your Minecraft username.</li>
+    </ul>
+
+    <h2>This website</h2>
+    <p>getvanta.xyz is a static site hosted on Cloudflare Pages. It sets no cookies and uses no analytics.
+      Your browser loads the latest release information from GitHub (<code>api.github.com</code>) and the
+      service status from <code>api.getvanta.xyz/health</code>. Cloudflare processes requests to the site as
+      its host.</p>
+
+    <h2>Your rights and contact</h2>
+    <p>You can ask what data the cosmetics service holds about you, and have it corrected or deleted. Open an
+      issue at <a href="https://github.com/Inpriv/vanta/issues">github.com/Inpriv/vanta/issues</a> (do not post
+      private details there; we will reply with a private way to continue). For security problems use
+      <a href="https://github.com/Inpriv/vanta/security">GitHub's private vulnerability reporting</a>.</p>
+    <p>If this policy changes, the new version will be published here with a new date.</p>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p><a href="/">Home</a> · <a href="/code-signing">Code signing policy</a> · <a href="https://github.com/Inpriv/vanta">GitHub</a></p>
+    </div>
+  </footer>
+</body>
+</html>
