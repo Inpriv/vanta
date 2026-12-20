@@ -33,6 +33,12 @@ pub enum AuthError {
     SessionExpired,
     #[error("offline accounts are turned off in this build")]
     OfflineNotAllowed,
+    #[error("offline play needs a signed-in Microsoft account that owns Minecraft: Java Edition")]
+    OfflineNeedsOwnedAccount,
+    #[error(
+        "Minecraft rejected this build's Microsoft app registration; Mojang may not have approved it yet"
+    )]
+    AppNotApproved,
     #[error("usernames are 3–16 characters: letters, digits and underscores")]
     InvalidUsername,
     #[error("unexpected response from {service}: {detail}")]
@@ -355,8 +361,15 @@ impl AuthClient {
                 .json(&json!({ "identityToken": format!("XBL3.0 x={};{}", user.uhs, xsts.token) }))
                 .send()
                 .await?;
-            if !res.status().is_success() {
-                return Err(unexpected("Minecraft Services", res.status()));
+            let status = res.status();
+            if !status.is_success() {
+                // Minecraft Services answers 403 "Invalid app registration" for
+                // an Azure app ID that Mojang has not approved (or has revoked).
+                let body = res.text().await.unwrap_or_default();
+                if status.as_u16() == 403 && body.to_ascii_lowercase().contains("app registration") {
+                    return Err(AuthError::AppNotApproved);
+                }
+                return Err(unexpected("Minecraft Services", status));
             }
             res.json().await?
         };
@@ -528,6 +541,38 @@ mod tests {
         assert!(matches!(
             auth.login_minecraft("MSA").await,
             Err(AuthError::ChildAccount)
+        ));
+    }
+
+    #[tokio::test]
+    async fn unapproved_app_registration_is_explained() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/xbl"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "Token": "XBL", "DisplayClaims": {"xui": [{"uhs": "HASH"}]}
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/xsts"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "Token": "XSTS", "DisplayClaims": {"xui": [{"uhs": "HASH"}]}
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/mc/login"))
+            .respond_with(ResponseTemplate::new(403).set_body_json(json!({
+                "path": "/authentication/login_with_xbox",
+                "errorMessage": "Invalid app registration, see https://aka.ms/AppRegInfo for more information"
+            })))
+            .mount(&server)
+            .await;
+        let auth = AuthClient::new(crate::http::client(), "cid").with_endpoints(endpoints(&server.uri()));
+        assert!(matches!(
+            auth.login_minecraft("MSA").await,
+            Err(AuthError::AppNotApproved)
         ));
     }
 

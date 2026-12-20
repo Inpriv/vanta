@@ -193,6 +193,7 @@ fn fill(ui: &AppWindow) {
         has_head: true,
         active: true,
         offline: false,
+        locked: false,
     };
     app.set_active_account(account.clone());
     app.set_has_account(true);
@@ -482,9 +483,12 @@ fn main() {
     }
     if only.as_deref().is_none_or(|o| o == "accounts") {
         app.set_page(Page::Home);
-        app.set_offline_accounts_enabled(true);
-        // What users see today: no Microsoft client ID, no account yet.
-        app.set_msa_configured(false);
+        // What a new user sees in a release build: Microsoft sign-in first,
+        // offline players unlock after signing in with an account that owns
+        // the game.
+        app.set_msa_configured(true);
+        app.set_offline_accounts_enabled(false);
+        app.set_offline_needs_sign_in(true);
         app.set_accounts(ModelRc::default());
         app.set_accounts_open(true);
         app.set_toast_text("Created test".into());

@@ -87,12 +87,27 @@ pub enum SessionKind {
     Local,
 }
 
+/// When offline (username-only) accounts may be added and launched.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OfflinePolicy {
+    /// Never.
+    #[default]
+    Disabled,
+    /// Only while a Microsoft account that owns Minecraft: Java Edition is
+    /// signed in. Mojang's usage guidelines require launchers that use
+    /// Microsoft sign-in to verify ownership before enabling gameplay, so
+    /// this is what public builds use.
+    RequireOwnedAccount,
+    /// Always. Development builds only, so the launcher can be tested
+    /// without a Microsoft client ID.
+    Always,
+}
+
 pub struct AccountManager {
     file: PathBuf,
     secrets: Arc<dyn SecretStore>,
     auth: AuthClient,
-    /// Whether offline (username-only) accounts may be added and launched.
-    allow_offline: bool,
+    offline_policy: OfflinePolicy,
     pub list: AccountList,
 }
 
@@ -125,21 +140,46 @@ impl AccountManager {
             file,
             secrets,
             auth,
-            allow_offline: false,
+            offline_policy: OfflinePolicy::Disabled,
             list,
         }
     }
 
-    pub fn set_allow_offline(&mut self, allow: bool) {
-        self.allow_offline = allow;
+    pub fn set_offline_policy(&mut self, policy: OfflinePolicy) {
+        self.offline_policy = policy;
+    }
+
+    pub fn offline_policy(&self) -> OfflinePolicy {
+        self.offline_policy
+    }
+
+    /// Whether a Microsoft account that verified ownership of Minecraft:
+    /// Java Edition is signed in (listed, with its tokens still stored).
+    pub fn has_owned_account(&self) -> bool {
+        self.list
+            .accounts
+            .iter()
+            .any(|a| !a.offline && a.verified && self.load_secrets(&a.uuid).is_some())
+    }
+
+    /// Whether offline accounts can be added and launched right now.
+    pub fn offline_available(&self) -> bool {
+        self.check_offline().is_ok()
+    }
+
+    fn check_offline(&self) -> std::result::Result<(), AuthError> {
+        match self.offline_policy {
+            OfflinePolicy::Always => Ok(()),
+            OfflinePolicy::RequireOwnedAccount if self.has_owned_account() => Ok(()),
+            OfflinePolicy::RequireOwnedAccount => Err(AuthError::OfflineNeedsOwnedAccount),
+            OfflinePolicy::Disabled => Err(AuthError::OfflineNotAllowed),
+        }
     }
 
     /// Add an offline, username-only account.
     pub fn add_offline(&mut self, name: &str) -> Result<Account> {
         let name = name.trim();
-        if !self.allow_offline {
-            return Err(AuthError::OfflineNotAllowed.into());
-        }
+        self.check_offline()?;
         if !valid_username(name) {
             return Err(AuthError::InvalidUsername.into());
         }
@@ -242,9 +282,7 @@ impl AccountManager {
             .cloned()
             .ok_or(AuthError::SessionExpired)?;
         if account.offline {
-            if !self.allow_offline {
-                return Err(AuthError::OfflineNotAllowed.into());
-            }
+            self.check_offline()?;
             let launch = LaunchAuth {
                 player_name: account.name.clone(),
                 uuid: account.uuid.clone(),
@@ -330,43 +368,102 @@ mod tests {
         assert!(!valid_username("has space"));
     }
 
+    fn manager(dir: &tempfile::TempDir, store: Arc<MemoryStore>) -> AccountManager {
+        let auth = AuthClient::new(crate::http::client(), "");
+        AccountManager::load(dir.path().join("accounts.json"), store, auth)
+    }
+
+    fn is(err: crate::Error, expected: fn(&AuthError) -> bool) -> bool {
+        matches!(err, crate::Error::Auth(ref e) if expected(e))
+    }
+
     #[tokio::test]
     async fn offline_uuid_is_stable_across_restarts() {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("accounts.json");
         let store = Arc::new(MemoryStore::default());
-        let auth = AuthClient::new(crate::http::client(), "");
-        let mut m = AccountManager::load(file.clone(), store.clone(), auth.clone());
-        m.set_allow_offline(true);
+        let mut m = manager(&dir, store.clone());
+        m.set_offline_policy(OfflinePolicy::Always);
         let first = m.add_offline("Saloyek").unwrap();
         // Adding the same name again keeps one account with the same UUID.
         let again = m.add_offline("Saloyek").unwrap();
         assert_eq!(first.uuid, again.uuid);
         assert_eq!(m.list.accounts.len(), 1);
         // A "restart": load from disk and launch.
-        let mut reloaded = AccountManager::load(file, store, auth);
-        reloaded.set_allow_offline(true);
+        let mut reloaded = manager(&dir, store);
+        reloaded.set_offline_policy(OfflinePolicy::Always);
         let (launch, _) = reloaded.session(&first.uuid).await.unwrap();
         assert_eq!(launch.uuid, offline_uuid("Saloyek"));
         assert_eq!(launch.player_name, "Saloyek");
     }
 
     #[tokio::test]
-    async fn offline_accounts_need_permission() {
+    async fn offline_accounts_are_off_by_default() {
         let dir = tempfile::tempdir().unwrap();
-        let auth = AuthClient::new(crate::http::client(), "");
-        let mut m = AccountManager::load(dir.path().join("a.json"), Arc::new(MemoryStore::default()), auth);
-        assert!(m.add_offline("Tester").is_err());
-        m.set_allow_offline(true);
+        let mut m = manager(&dir, Arc::new(MemoryStore::default()));
+        assert_eq!(m.offline_policy(), OfflinePolicy::Disabled);
+        assert!(!m.offline_available());
+        let err = m.add_offline("Tester").unwrap_err();
+        assert!(is(err, |e| matches!(e, AuthError::OfflineNotAllowed)));
+    }
+
+    #[tokio::test]
+    async fn offline_needs_a_signed_in_owner() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Arc::new(MemoryStore::default());
+        let mut m = manager(&dir, store.clone());
+        m.set_offline_policy(OfflinePolicy::RequireOwnedAccount);
+
+        // No Microsoft account yet: offline play is unavailable.
+        assert!(!m.offline_available());
+        let err = m.add_offline("Tester").unwrap_err();
+        assert!(is(err, |e| matches!(e, AuthError::OfflineNeedsOwnedAccount)));
+
+        // Signing in with an account that owns the game unlocks it.
+        m.add(tokens(), session("owner", 60)).unwrap();
+        assert!(m.offline_available());
         let acc = m.add_offline("Tester").unwrap();
         let (launch, kind) = m.session(&acc.uuid).await.unwrap();
         assert_eq!(launch.player_name, "Tester");
+        assert_eq!(launch.access_token, "0");
         assert!(matches!(kind, SessionKind::Local));
-        m.set_allow_offline(false);
-        assert!(
-            m.session(&acc.uuid).await.is_err(),
-            "public builds refuse offline accounts"
-        );
+
+        // Signing the owner out locks offline accounts again, but keeps them
+        // so they work after the next sign-in.
+        m.remove("owner").unwrap();
+        assert!(!m.offline_available());
+        let err = m.session(&acc.uuid).await.unwrap_err();
+        assert!(is(err, |e| matches!(e, AuthError::OfflineNeedsOwnedAccount)));
+        assert!(m.list.accounts.iter().any(|a| a.uuid == acc.uuid));
+
+        m.add(tokens(), session("owner", 60)).unwrap();
+        assert!(m.session(&acc.uuid).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn owner_without_stored_tokens_does_not_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Arc::new(MemoryStore::default());
+        let mut m = manager(&dir, store.clone());
+        m.set_offline_policy(OfflinePolicy::RequireOwnedAccount);
+        m.add(tokens(), session("owner", 60)).unwrap();
+        assert!(m.has_owned_account());
+        // The keychain entry is gone (wiped, or the file was copied from
+        // another machine): the account no longer counts as signed in.
+        store.delete("account:owner");
+        assert!(!m.has_owned_account());
+        assert!(!m.offline_available());
+    }
+
+    #[tokio::test]
+    async fn offline_accounts_do_not_unlock_offline_play() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Arc::new(MemoryStore::default());
+        let mut m = manager(&dir, store.clone());
+        m.set_offline_policy(OfflinePolicy::Always);
+        m.add_offline("Tester").unwrap();
+        m.set_offline_policy(OfflinePolicy::RequireOwnedAccount);
+        assert!(!m.has_owned_account());
+        assert!(!m.offline_available());
     }
 
     #[tokio::test]

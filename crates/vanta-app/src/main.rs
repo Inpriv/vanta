@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use slint::ComponentHandle;
-use vanta_core::accounts::AccountManager;
+use vanta_core::accounts::{AccountManager, OfflinePolicy};
 use vanta_core::auth::AuthClient;
 use vanta_core::launcher::Launcher;
 use vanta_core::paths::Paths;
@@ -28,9 +28,15 @@ slint::include_modules!();
 /// Azure application ID for Microsoft sign-in, provided at build time.
 pub const MSA_CLIENT_ID: Option<&str> = option_env!("VANTA_MSA_CLIENT_ID");
 
-/// Offline (username-only) accounts are available; Microsoft sign-in is
-/// recommended and offered first.
-pub const OFFLINE_ACCOUNTS: bool = true;
+/// When offline (username-only) accounts can be used. Public builds unlock
+/// them only while a Microsoft account that owns Minecraft: Java Edition is
+/// signed in, as Mojang's usage guidelines require; development builds allow
+/// them always so the launcher can be tested without a client ID.
+pub const OFFLINE_POLICY: OfflinePolicy = if cfg!(debug_assertions) {
+    OfflinePolicy::Always
+} else {
+    OfflinePolicy::RequireOwnedAccount
+};
 
 fn init_logging(dir: &std::path::Path) -> Option<tracing_appender::non_blocking::WorkerGuard> {
     use tracing_subscriber::filter::LevelFilter;
@@ -146,7 +152,7 @@ fn main() -> anyhow::Result<()> {
     let launcher = Launcher::new(paths.clone());
     let auth = AuthClient::new(launcher.client.clone(), MSA_CLIENT_ID.unwrap_or_default());
     let mut accounts = AccountManager::load(paths.accounts_file(), Arc::new(keychain::Keychain), auth);
-    accounts.set_allow_offline(OFFLINE_ACCOUNTS);
+    accounts.set_offline_policy(OFFLINE_POLICY);
     let shared = Arc::new(app::Shared::new(launcher, accounts, settings));
     let _ctrl = app::setup(&ui, shared, rt.handle().clone());
 

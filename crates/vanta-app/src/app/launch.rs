@@ -101,15 +101,24 @@ fn play(ctrl: &Ctrl, id: String) {
 }
 
 async fn run(ctrl: &Ctrl, id: &str) -> anyhow::Result<()> {
-    let active = {
+    let (active, locked) = {
         let accounts = ctrl.shared.accounts.lock().await;
-        accounts.active().map(|a| a.uuid.clone())
+        let active = accounts.active().map(|a| (a.uuid.clone(), a.offline));
+        let locked = active.as_ref().is_some_and(|(_, offline)| *offline) && !accounts.offline_available();
+        (active.map(|(uuid, _)| uuid), locked)
     };
     let Some(uuid) = active else {
         // Not signed in yet: start sign-in instead of failing.
         ctrl.with_ui(|ui| ui.global::<App>().invoke_add_account());
         return Ok(());
     };
+    if locked {
+        // Offline account without a signed-in owner: explain and offer
+        // Microsoft sign-in instead of failing the launch.
+        ctrl.toast("Sign in with Microsoft to use offline accounts");
+        ctrl.with_ui(|ui| ui.global::<App>().set_accounts_open(true));
+        return Ok(());
+    }
     let (auth, kind) = ctrl.shared.accounts.lock().await.session(&uuid).await?;
     if matches!(kind, SessionKind::Offline) {
         ctrl.toast("Microsoft is unreachable; launching without online features");

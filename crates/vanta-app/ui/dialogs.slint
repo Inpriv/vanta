@@ -681,7 +681,10 @@ export component AccountsDialog inherits Modal {
     in-out property <bool> open-state;
     open: open-state;
     title: "Accounts";
-    subtitle: App.accounts.length > 0 ? "" : App.msa-configured ? "Sign in to start playing." : "Choose a username to start playing.";
+    subtitle: App.accounts.length > 0 ? ""
+        : App.msa-configured ? "Sign in to start playing."
+        : App.offline-accounts-enabled ? "Choose a username to start playing."
+        : "Microsoft sign-in isn't available in this build.";
     dialog-width: 440px;
     dismiss => { root.open-state = false; }
 
@@ -714,8 +717,9 @@ export component AccountsDialog inherits Modal {
                     font-weight: 600;
                 }
                 Text {
-                    text: (a.offline ? "Offline account" : "Microsoft account") + (a.active ? " · active" : "");
-                    color: a.active ? Theme.accent : Theme.text-faint;
+                    text: a.locked ? "Offline account · needs a Microsoft sign-in"
+                        : (a.offline ? "Offline account" : "Microsoft account") + (a.active ? " · active" : "");
+                    color: a.locked ? Theme.warning : a.active ? Theme.accent : Theme.text-faint;
                     font-size: Type.caption;
                 }
             }
@@ -743,26 +747,40 @@ export component AccountsDialog inherits Modal {
             }
         }
         Text {
-            text: "Recommended: uses the account that owns Minecraft, so online servers, skins and Realms work.";
+            text: "Use the account that owns Minecraft: Java Edition. Online servers, skins and Realms work with it.";
             color: Theme.text-faint;
             font-size: Type.caption;
             wrap: word-wrap;
         }
     }
+    // Offline players unlock once an account that owns the game is signed in.
     if App.msa-configured && App.offline-accounts-enabled: VerticalLayout {
         spacing: Space.s2;
         padding-top: Space.s2;
-        SectionTitle { text: "OR PLAY OFFLINE"; }
+        SectionTitle { text: "ADD AN OFFLINE PLAYER"; }
         OfflineSignIn { primary: false; }
     }
+    if App.msa-configured && App.offline-needs-sign-in: VerticalLayout {
+        spacing: Space.s1;
+        padding-top: Space.s2;
+        SectionTitle { text: "OFFLINE PLAY"; }
+        Text {
+            text: "Unlocks after you sign in with an account that owns the game. Then you can add offline players for LAN worlds.";
+            color: Theme.text-faint;
+            font-size: Type.caption;
+            wrap: word-wrap;
+            // The dialog sizes itself before wrapped text knows its width.
+            min-height: Type.caption * 1.5 * 2;
+        }
+    }
 
-    // Not available yet: offline is the way to play for now.
-    if !App.msa-configured: VerticalLayout {
+    // No client ID in this build (development builds): offline only.
+    if !App.msa-configured && App.offline-accounts-enabled: VerticalLayout {
         spacing: Space.s2;
         SectionTitle { text: App.accounts.length > 0 ? "ADD ANOTHER PLAYER" : "PLAY OFFLINE"; }
         OfflineSignIn { primary: true; }
     }
-    if !App.msa-configured: Divider { }
+    if !App.msa-configured && App.offline-accounts-enabled: Divider { }
     if !App.msa-configured: HorizontalLayout {
         spacing: Space.s3;
         VerticalLayout {
@@ -779,13 +797,13 @@ export component AccountsDialog inherits Modal {
                     vertical-alignment: center;
                 }
                 Badge {
-                    text: "Coming soon";
+                    text: "Not in this build";
                     text-color: Theme.accent;
                     fill: Theme.accent-soft;
                 }
             }
             Text {
-                text: "Needed later for online servers, skins and Realms.";
+                text: "This build has no Microsoft client ID. Official releases include one.";
                 color: Theme.text-faint;
                 font-size: Type.caption;
                 wrap: word-wrap;

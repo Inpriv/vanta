@@ -34,6 +34,9 @@ export struct AccountItem {
     has-head: bool,
     active: bool,
     offline: bool,
+    // Offline account that stays unusable until a Microsoft account that
+    // owns the game is signed in again.
+    locked: bool,
 }
 
 export struct LogItem {
@@ -110,8 +113,11 @@ export global App {
     in property <bool> msa-configured: true;
     in-out property <bool> login-open: false;
     in-out property <bool> accounts-open: false;
-    // Username-only accounts (Microsoft sign-in is still recommended).
+    // Username-only accounts can be added and launched right now.
     in property <bool> offline-accounts-enabled: false;
+    // Offline accounts unlock after signing in with a Microsoft account that
+    // owns Minecraft: Java Edition (public builds).
+    in property <bool> offline-needs-sign-in: false;
     callback add-offline-account(string);
     in property <string> login-code;
     in property <string> login-url;

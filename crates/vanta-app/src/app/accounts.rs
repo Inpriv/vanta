@@ -4,6 +4,8 @@ use std::cell::RefCell;
 
 use slint::{ComponentHandle, Image, ModelRc, VecModel};
 
+use vanta_core::accounts::OfflinePolicy;
+
 use super::Ctrl;
 use crate::images::Pixels;
 use crate::{AccountItem, App, AppWindow};
@@ -102,7 +104,7 @@ pub fn bind(ctrl: &Ctrl, ui: &AppWindow) {
 
 fn start_login(ctrl: &Ctrl) {
     // Without a client ID, Microsoft sign-in can't work; show the accounts
-    // dialog (which explains why and offers offline accounts in dev builds).
+    // dialog, which explains why (and offers offline accounts in dev builds).
     if !crate::MSA_CLIENT_ID.is_some_and(|id| !id.is_empty()) {
         ctrl.with_ui(|ui| ui.global::<App>().set_accounts_open(true));
         return;
@@ -159,6 +161,9 @@ struct Row {
     head: Option<Pixels>,
     active: bool,
     offline: bool,
+    /// Offline account that can't be used until a Microsoft account that
+    /// owns the game is signed in again.
+    locked: bool,
 }
 
 fn item(r: &Row) -> AccountItem {
@@ -169,6 +174,7 @@ fn item(r: &Row) -> AccountItem {
         head: r.head.clone().map(Image::from_rgba8).unwrap_or_default(),
         active: r.active,
         offline: r.offline,
+        locked: r.locked,
     }
 }
 
@@ -176,7 +182,12 @@ fn item(r: &Row) -> AccountItem {
 pub fn refresh(ctrl: &Ctrl) {
     let ctrl = ctrl.clone();
     ctrl.clone().spawn(async move {
-        let list = ctrl.shared.accounts.lock().await.list.clone();
+        let (list, offline_available, needs_owner) = {
+            let accounts = ctrl.shared.accounts.lock().await;
+            let available = accounts.offline_available();
+            let needs_owner = accounts.offline_policy() == OfflinePolicy::RequireOwnedAccount;
+            (accounts.list.clone(), available, needs_owner && !available)
+        };
         let mut rows = Vec::new();
         for a in &list.accounts {
             let head = match &a.skin_url {
@@ -189,6 +200,7 @@ pub fn refresh(ctrl: &Ctrl) {
                 head,
                 active: list.active.as_deref() == Some(a.uuid.as_str()),
                 offline: a.offline,
+                locked: a.offline && !offline_available,
             });
         }
         ctrl.with_ui(move |ui| {
@@ -198,6 +210,8 @@ pub fn refresh(ctrl: &Ctrl) {
             app.set_has_account(active.is_some());
             app.set_active_account(active.unwrap_or_default());
             app.set_accounts(ModelRc::new(VecModel::from(items)));
+            app.set_offline_accounts_enabled(offline_available);
+            app.set_offline_needs_sign_in(needs_owner);
         });
     });
 }
