@@ -38,8 +38,8 @@
 
 ## Features
 
-- **Offline accounts**: pick a username and play. The same name always maps to the same player UUID, so inventories and progress persist, including on friends' LAN worlds.
-- **Microsoft sign-in (coming soon in official builds)**: device code flow, multiple accounts, quick switching, automatic token refresh, tokens stored only in your OS keychain. It is fully implemented and works in builds made with an approved Azure client ID (see below); official releases will enable it once Vanta's app ID is approved. Online servers, skins and Realms need it. Please buy Minecraft to support Mojang.
+- **Microsoft sign-in**: device code flow, multiple accounts, quick switching, automatic token refresh, tokens stored only in your OS keychain. Vanta checks that the account owns Minecraft: Java Edition before it launches the game, as Mojang's usage guidelines require. Please buy Minecraft to support Mojang.
+- **Offline players**: once an account that owns the game is signed in, add username-only players for LAN worlds and offline-mode servers. The same name always maps to the same player UUID, so inventories and progress persist.
 - **One Play button for everything**: it fills with live progress while files download (MB/s, files left), then turns into a "Playing · 12:03" control with Stop.
 - **Pixel look**: a pixel typeface, pixel icons, block-style buttons and a stepped loading screen, built around Vanta's pixel-art block icons.
 - **Make it yours**: 22 original pixel-art block icons (grass, diamond ore, TNT, obsidian…), the Vanta mark or a letter tile in your accent color, plus six accent colors and light/dark themes.
@@ -103,15 +103,17 @@ Signing in needs an Azure application ID that is approved for the Minecraft API.
 5. Request access to the Minecraft Services API for that application with Mojang's [form for new third-party apps](https://aka.ms/mce-reviewappid). Until it is approved, sign-in fails at the Minecraft step.
 6. Build with `VANTA_MSA_CLIENT_ID=<client id>`. For releases, store it as the `VANTA_MSA_CLIENT_ID` GitHub Actions secret.
 
-A build without a client ID still runs; account sign-in is disabled and explained in the UI.
+A release build without a client ID still starts, but it cannot launch the game because it has no way to verify ownership; the UI explains this. Debug builds (`cargo run`) allow offline accounts so you can develop without a client ID.
 
 ## FAQ
 
-**Do I need a Microsoft account?** Not right now: official builds use offline accounts while Microsoft sign-in is being approved. Once it is available, signing in with the account that owns Minecraft: Java Edition is recommended for online servers, skins and Realms.
+**Do I need a Microsoft account?** Yes. Vanta signs in with the Microsoft account that owns Minecraft: Java Edition and verifies ownership before launching, as Mojang requires for third-party launchers. After that you can also add offline players for LAN worlds and offline-mode servers.
 
-**Will I keep my inventory?** Yes. An offline account's UUID is derived from its username (the same scheme vanilla Minecraft uses), so the same name is always the same player.
+**Can I play without internet?** Yes. An account that has signed in and verified ownership before launches without a connection (without online features), and offline players keep working as long as that account stays signed in.
 
-**Why do I get "Invalid session" when joining a LAN world?** A world opened to LAN verifies joining players with Mojang by default. Official builds use offline accounts while Microsoft sign-in is pending approval, so there is no session to verify yet — restarting will not help. Ask the host to turn authentication off for that LAN world (on Fabric hosts, the [OfflineLAN](https://modrinth.com/project/pimmstPB) mod adds the toggle). Once Microsoft sign-in ships, signed-in Vanta accounts join authenticated LAN worlds and online servers like any premium account.
+**Will I keep my inventory on an offline player?** Yes. An offline player's UUID is derived from its username (the same scheme vanilla Minecraft uses), so the same name is always the same player. Offline players created in earlier versions keep working once you sign in with an account that owns the game.
+
+**Why do I get "Invalid session" when joining a LAN world?** A world opened to LAN verifies joining players with Mojang by default, and offline players have no session to verify. Join with your Microsoft account instead, or ask the host to turn authentication off for that LAN world (on Fabric hosts, the [OfflineLAN](https://modrinth.com/project/pimmstPB) mod adds the toggle).
 
 **Where is my data?** `~/.local/share/vanta` on Linux and `%APPDATA%\Vanta` on Windows. You can change it in Settings → Storage. Settings live in `~/.config/vanta` / `%APPDATA%\Vanta\settings.json`.
 

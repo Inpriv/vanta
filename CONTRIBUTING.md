@@ -7,7 +7,7 @@ Thanks for helping! Bug reports, fixes, features and documentation are all welco
 1. Install Rust stable (1.92+) and the system libraries listed in the README.
 2. `cargo run -p vanta-app` starts the launcher in debug mode.
 3. Set `VANTA_LOG=debug` for verbose logs (written to the `logs/` folder in the data directory).
-4. To try sign-in you need your own Azure client ID (`VANTA_MSA_CLIENT_ID`, see README).
+4. To try sign-in you need your own Azure client ID (`VANTA_MSA_CLIENT_ID`, see README). Debug builds also allow offline accounts without signing in, so you can launch the game while developing; release builds only allow them after signing in with an account that owns Minecraft: Java Edition.
 
 Tip: to keep development data away from your real install, point the XDG
 directories somewhere else, e.g.
