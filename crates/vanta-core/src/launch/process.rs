@@ -68,9 +68,18 @@ pub enum GameEvent {
     Log(LogLine),
     Exited {
         code: Option<i32>,
+        /// The game ended unexpectedly (never true when it was stopped).
         crashed: bool,
+        /// The launcher stopped the game on request.
+        stopped: bool,
         crash_report: Option<PathBuf>,
     },
+}
+
+/// Whether an exit counts as a crash. A game the launcher stopped never does:
+/// on Windows a terminated process still reports exit code 1.
+pub fn is_crash(stopped: bool, saw_crash: bool, has_crash_report: bool, code: Option<i32>) -> bool {
+    !stopped && (saw_crash || has_crash_report || code.is_some_and(|c| c != 0))
 }
 
 /// Turns stdout lines into log entries; understands the log4j2 XML layout
@@ -244,21 +253,22 @@ pub fn spawn(cmd: &Command, game_dir: &Path) -> Result<GameProcess> {
 
     let game_dir = game_dir.to_path_buf();
     tokio::spawn(async move {
-        let status = tokio::select! {
-            s = child.wait() => s.ok(),
+        let (status, stopped) = tokio::select! {
+            s = child.wait() => (s.ok(), false),
             _ = kill_rx => {
                 let _ = child.kill().await;
-                child.wait().await.ok()
+                (child.wait().await.ok(), true)
             }
         };
         let saw_crash = out_task.await.unwrap_or(false);
         let _ = err_task.await;
         let code = status.and_then(|s| s.code());
         let crash_report = newest_crash_report(&game_dir, started);
-        let crashed = saw_crash || crash_report.is_some() || code.is_some_and(|c| c != 0);
+        let crashed = is_crash(stopped, saw_crash, crash_report.is_some(), code);
         let _ = tx.send(GameEvent::Exited {
             code,
             crashed,
+            stopped,
             crash_report,
         });
     });
@@ -338,5 +348,92 @@ mod tests {
             l.text,
             "[main/Error] [B] Failed\njava.io.IOException: boom\n\tat a.B.c(B.java:1)"
         );
+    }
+
+    #[test]
+    fn stopping_is_never_a_crash() {
+        // Windows reports exit code 1 for a terminated process.
+        assert!(!is_crash(true, false, false, Some(1)));
+        assert!(!is_crash(true, false, false, None));
+        assert!(!is_crash(true, true, true, Some(1)));
+        // Without a stop request the usual signals still count.
+        assert!(is_crash(false, false, false, Some(1)));
+        assert!(is_crash(false, true, false, Some(0)));
+        assert!(is_crash(false, false, true, Some(0)));
+        assert!(!is_crash(false, false, false, Some(0)));
+    }
+
+    /// A long-running stand-in for the game on every platform.
+    fn long_running() -> Command {
+        if cfg!(windows) {
+            Command {
+                program: "ping".into(),
+                args: vec!["-n".into(), "30".into(), "127.0.0.1".into()],
+            }
+        } else {
+            Command {
+                program: "sleep".into(),
+                args: vec!["30".into()],
+            }
+        }
+    }
+
+    async fn exit_event(process: &mut GameProcess) -> (Option<i32>, bool, bool) {
+        let wait = async {
+            while let Some(ev) = process.events.recv().await {
+                if let GameEvent::Exited {
+                    code,
+                    crashed,
+                    stopped,
+                    ..
+                } = ev
+                {
+                    return Some((code, crashed, stopped));
+                }
+            }
+            None
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(20), wait)
+            .await
+            .expect("the process should exit")
+            .expect("an Exited event")
+    }
+
+    #[tokio::test]
+    async fn stopped_game_is_not_reported_as_a_crash() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut process = spawn(&long_running(), dir.path()).unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        process.kill();
+        let (code, crashed, stopped) = exit_event(&mut process).await;
+        assert!(
+            stopped,
+            "a requested stop is reported as such (exit code {code:?})"
+        );
+        assert!(
+            !crashed,
+            "a stopped game must not show the crash dialog (exit code {code:?})"
+        );
+    }
+
+    #[tokio::test]
+    async fn failing_game_is_reported_as_a_crash() {
+        let dir = tempfile::tempdir().unwrap();
+        let cmd = if cfg!(windows) {
+            Command {
+                program: "cmd".into(),
+                args: vec!["/C".into(), "exit 3".into()],
+            }
+        } else {
+            Command {
+                program: "sh".into(),
+                args: vec!["-c".into(), "exit 3".into()],
+            }
+        };
+        let mut process = spawn(&cmd, dir.path()).unwrap();
+        let (code, crashed, stopped) = exit_event(&mut process).await;
+        assert_eq!(code, Some(3));
+        assert!(crashed);
+        assert!(!stopped);
     }
 }

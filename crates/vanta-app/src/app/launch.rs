@@ -184,7 +184,8 @@ async fn run(ctrl: &Ctrl, id: &str) -> anyhow::Result<()> {
         tokio::select! {
             ev = process.events.recv() => match ev {
                 Some(GameEvent::Log(line)) => console::push(ctrl, line),
-                Some(GameEvent::Exited { code, crashed, crash_report }) => {
+                // `crashed` is never set for a game the user stopped.
+                Some(GameEvent::Exited { code, crashed, crash_report, .. }) => {
                     finish(ctrl, id, code, crashed, crash_report).await;
                     break;
                 }
@@ -216,8 +217,7 @@ async fn finish(ctrl: &Ctrl, id: &str, code: Option<i32>, crashed: bool, report:
     console::flush_soon(ctrl);
     instances::reload(ctrl);
 
-    let killed_by_user = code.is_none();
-    if crashed && !killed_by_user {
+    if crashed {
         console::show_crash(ctrl, code, report).await;
         ctrl.with_ui(|ui| super::show_window(&ui));
     } else if ctrl.shared.quit_when_idle.load(Ordering::Relaxed)
