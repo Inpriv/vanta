@@ -2,6 +2,29 @@
 
 All notable changes to Vanta are documented here. The format follows [Conventional Commits](https://www.conventionalcommits.org/).
 
+## 0.1.13 (2026-12-23)
+
+Microsoft sign-in is here. Sign in with the account that owns Minecraft: Java Edition to play with online servers, your own skin and Realms. This release also brings Vanta in line with Mojang's rules for third-party launchers.
+
+### Accounts
+
+- **Microsoft sign-in** is enabled in official builds: enter the code Vanta shows on microsoft.com/link, switch between several accounts and stay signed in; tokens are kept only in your system keychain
+- Offline players unlock once an account that owns Minecraft: Java Edition is signed in, as Mojang's usage guidelines require for launchers that use Microsoft sign-in
+- Offline players from earlier versions are kept and work again as soon as you sign in
+- Pressing Play on a locked offline player opens Accounts and explains what to do instead of failing
+- Clearer sign-in errors, including a dedicated message if Minecraft rejects the app registration
+
+### Fixes
+
+- Stopping a game from Vanta on Windows no longer shows a "Minecraft closed unexpectedly" message (#12)
+
+### Security
+
+- Updated the library that reads JSON from Mojang, Modrinth and the Vanta API: specially crafted data could crash the launcher or slip past validation
+- Updated URL handling, where a crafted address could crash the launcher
+- Updated the Markdown parser that comes with the interface toolkit, which could stall on crafted text
+- Replaced library versions their authors have withdrawn
+
 ## 0.1.12 (2026-12-06)
 
 ### New features
