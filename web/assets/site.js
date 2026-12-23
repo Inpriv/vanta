@@ -38,7 +38,7 @@
     const img = new Image();
     img.onload = () => done(img);
     img.onerror = fail;
-    img.src = `assets/blocks/${name}.png?v=0.1.13zg`;
+    img.src = `assets/blocks/${name}.png?v=0.1.13zm`;
   }));
 
   const blockScale = () => (innerWidth < 720 ? 2 : innerWidth < 2400 ? 3 : 4);
@@ -124,6 +124,32 @@
     }
   };
 
+  // The bottom of the world: loose bedrock first, then a floor of it.
+  const bedrock = document.getElementById("bedrock");
+  const bedrockRows = () => (innerWidth > 980 && innerHeight < 820 ? 1 : 2);
+  const bedrockScale = () => (innerWidth > 980 && innerHeight < 1000 ? 2 : blockScale());
+  const drawBedrock = async () => {
+    const art = await loadTile("bedrock");
+    const scale = bedrockScale();
+    const cols = Math.ceil(innerWidth / (TILE * scale));
+    const n = bedrockRows();
+    bedrock.width = cols * TILE;
+    bedrock.height = n * TILE;
+    bedrock.style.width = `${cols * TILE * scale}px`;
+    bedrock.style.height = `${n * TILE * scale}px`;
+    const ctx = bedrock.getContext("2d");
+    const rnd = random(1999);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < cols; x++) {
+        const floor = y === n - 1;
+        if (rnd() > (floor ? 1 : 0.42)) continue;
+        ctx.drawImage(art, x * TILE, y * TILE);
+        ctx.fillStyle = `rgba(8, 6, 13, ${floor ? 0.3 : 0.52})`;
+        ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+      }
+    }
+  };
+
   // Night sky with stepped hills behind the window.
   const drawSky = (canvas) => {
     if (innerWidth <= 720) return; // Hidden on phones.
@@ -177,6 +203,11 @@
     px("--footer", document.querySelector(".footer").offsetHeight);
   };
   const paint = () => {
+    // Its height is known before its picture is, so nothing moves later.
+    if (bedrock) {
+      bedrock.style.height = `${bedrockRows() * TILE * bedrockScale()}px`;
+      drawBedrock().catch(() => { bedrock.style.display = "none"; bedrock.parentElement.style.paddingBottom = "20px"; measure(); });
+    }
     measure();
     // The strips set the height of the hero, so the sky goes last.
     Promise.all(strips.map((c, i) => drawStrata(c, i).catch(() => { c.style.display = "none"; })))
@@ -198,6 +229,9 @@
   document.fonts?.ready.then(() => { measure(); if (sky) drawSky(sky); });
   addEventListener("load", measure, { once: true });
 
+  // Everything below that moves checks this first.
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+
   // Tour: a tab list. Arrow keys move along it, and the number keys work
   // like in game while it is on screen.
   const tabs = [...document.querySelectorAll(".tabs button")];
@@ -209,6 +243,7 @@
     const panels = document.querySelector(".panels");
     let aim = null;
     const select = (i, focus, swiped) => {
+      const from = current;
       current = i;
       tabs.forEach((tab, k) => {
         const on = k === i;
@@ -216,6 +251,11 @@
         tab.tabIndex = on ? 0 : -1;
         document.getElementById(tab.getAttribute("aria-controls")).hidden = !on && !phone.matches;
       });
+      if (i !== from && !phone.matches && !still.matches) {
+        const by = (i > from ? 1 : -1) * 14;
+        const panel = document.getElementById(tabs[i].getAttribute("aria-controls"));
+        panel.querySelectorAll(".window, .panel-text").forEach((el) => el.animate([{ opacity: 0, transform: `translateY(${by}px)` }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }));
+      }
       if (phone.matches && !swiped) {
         const left = panels.children[i].offsetLeft - panels.children[0].offsetLeft;
         if (Math.abs(panels.scrollLeft - left) > 2) {
@@ -329,6 +369,237 @@
     primary.setAttribute("aria-disabled", "true");
     primary.removeAttribute("href");
     hint.textContent = "Vanta runs on Windows and Linux for now.";
+  }
+
+  // ---- Sections ease in the first time they are reached. Only what is still
+  // below the screen waits; without this script nothing is ever hidden.
+  if (window.IntersectionObserver && !still.matches) {
+    const parts = [...document.querySelectorAll(".layer h2, .tabs, #panel-library .window, #panel-library .panel-text, .kit li, .stats > div, .perf .note, #faq details, .status-row, .release, .send, .platforms > div, .start h3, .start li")]
+      .filter((el) => el.getBoundingClientRect().top > innerHeight);
+    const watch = new IntersectionObserver((seen) => {
+      seen.filter((s) => s.isIntersecting).forEach((s, i) => {
+        watch.unobserve(s.target);
+        s.target.classList.remove("is-waiting");
+        s.target.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }], { duration: 560, delay: Math.min(i, 8) * 55, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" });
+      });
+    }, { rootMargin: "0px 0px -6% 0px" });
+    parts.forEach((el) => { el.classList.add("is-waiting"); watch.observe(el); });
+    // Tour pictures load before they are asked for, so switching never flashes.
+    const tour = document.getElementById("tour");
+    const early = new IntersectionObserver(([s]) => {
+      if (!s.isIntersecting) return;
+      early.disconnect();
+      tour.querySelectorAll("img[loading]").forEach((img) => { img.loading = "eager"; });
+    }, { rootMargin: "50% 0px" });
+    early.observe(tour);
+  }
+
+  // ---- Picture viewer. Click a screenshot to see it large: wheel, pinch,
+  // double tap or the buttons zoom, dragging moves it, and a click beside it,
+  // Escape or a swipe down puts it away.
+  const shots = [...document.querySelectorAll(".window")];
+  if (shots.length && window.HTMLDialogElement && window.PointerEvent) {
+    const icon = (d) => `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 9 9" fill="currentColor" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
+    const viewer = document.createElement("dialog");
+    viewer.className = "viewer";
+    viewer.setAttribute("aria-label", "Screenshot");
+    viewer.innerHTML = `<img alt="" decoding="sync" draggable="false">
+      <button type="button" class="viewer-close" aria-label="Close">${icon("M1 1h1v1h1v1h1v1h1V3h1V2h1V1h1v1H7v1H6v1H5v1h1v1h1v1h1v1H7V7H6V6H5V5H4v1H3v1H2v1H1V7h1V6h1V5h1V4H3V3H2V2H1z")}</button>
+      <div class="viewer-zoom"><button type="button" data-zoom="out" aria-label="Zoom out">${icon("M1 4h7v1H1z")}</button><output aria-live="polite">100%</output><button type="button" data-zoom="in" aria-label="Zoom in">${icon("M4 1h1v3h3v1H5v3H4V5H1V4h3z")}</button></div>`;
+    document.body.append(viewer);
+    const pic = viewer.querySelector("img");
+    const level = viewer.querySelector("output");
+    const [less, more] = viewer.querySelectorAll("[data-zoom]");
+    const MAX = 5;
+    let zoom = 1;
+    let x = 0;
+    let y = 0;
+    const place = (smooth) => {
+      // Never let an edge of the picture come further in than the window's edge.
+      const roomX = Math.max(0, (pic.offsetWidth * zoom - innerWidth) / 2);
+      const roomY = Math.max(0, (pic.offsetHeight * zoom - innerHeight) / 2);
+      x = Math.max(-roomX, Math.min(roomX, x));
+      y = Math.max(-roomY, Math.min(roomY, y));
+      pic.classList.toggle("is-smooth", Boolean(smooth));
+      pic.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+      viewer.classList.toggle("is-zoomed", zoom > 1);
+      level.textContent = `${Math.round(zoom * 100)}%`;
+      less.disabled = zoom <= 1;
+      more.disabled = zoom >= MAX;
+    };
+    // Zoom around a point on the screen, so what is under the finger stays there.
+    const zoomTo = (next, px = innerWidth / 2, py = innerHeight / 2, smooth = true) => {
+      next = Math.max(1, Math.min(MAX, next));
+      const cx = px - innerWidth / 2;
+      const cy = py - innerHeight / 2;
+      x = cx - ((cx - x) * next) / zoom;
+      y = cy - ((cy - y) * next) / zoom;
+      zoom = next;
+      place(smooth);
+    };
+    // The picture grows out of its place on the page and shrinks back into it.
+    let source = null;
+    let leaving = false;
+    const spot = () => {
+      const from = source.getBoundingClientRect();
+      const dx = from.left + from.width / 2 - (pic.offsetLeft + pic.offsetWidth / 2);
+      const dy = from.top + from.height / 2 - (pic.offsetTop + pic.offsetHeight / 2);
+      const size = from.width / pic.offsetWidth;
+      return { transform: `translate(${dx}px, ${dy}px) scale(${size})`, borderRadius: `${parseFloat(getComputedStyle(source).borderTopLeftRadius) / size}px` };
+    };
+    const SHADE = "rgba(6, 8, 13, 0.97)";
+    const CLEAR = "rgba(6, 8, 13, 0)";
+    const open = (shot) => {
+      source = shot;
+      leaving = false;
+      // Exactly the picture on the page: another size of the app would jump
+      // when the two trade places.
+      pic.style.backgroundImage = `url("${shot.currentSrc}")`;
+      pic.src = shot.currentSrc;
+      pic.alt = shot.alt;
+      zoom = 1;
+      x = y = 0;
+      viewer.style.backgroundColor = "";
+      viewer.classList.remove("is-leaving");
+      viewer.showModal();
+      place();
+      if (still.matches) return;
+      const how = { duration: 380, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+      shot.style.visibility = "hidden";
+      pic.animate([spot(), { transform: "none" }], how);
+      viewer.animate([{ backgroundColor: CLEAR }, { backgroundColor: SHADE }], how);
+    };
+    const close = () => {
+      if (!viewer.open || leaving) return;
+      if (still.matches) return viewer.close();
+      leaving = true;
+      const at = source.getBoundingClientRect();
+      const seen = at.width && at.bottom > 0 && at.top < innerHeight && at.right > 0 && at.left < innerWidth;
+      const how = { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" };
+      const now = getComputedStyle(pic).transform;
+      const shade = getComputedStyle(viewer).backgroundColor;
+      pic.getAnimations().forEach((a) => a.cancel());
+      viewer.getAnimations().forEach((a) => a.cancel());
+      pic.classList.remove("is-smooth");
+      viewer.classList.add("is-leaving");
+      const moves = [
+        pic.animate(seen ? [{ transform: now }, spot()] : [{ transform: now, opacity: 1 }, { transform: "scale(0.94)", opacity: 0 }], how),
+        viewer.animate([{ backgroundColor: shade }, { backgroundColor: CLEAR }], how),
+      ];
+      const done = () => { if (viewer.open) viewer.close(); moves.forEach((a) => a.cancel()); };
+      moves[0].finished.then(done, () => {});
+    };
+    // Escape, and the back gesture on phones.
+    viewer.addEventListener("cancel", (e) => { if (!still.matches) { e.preventDefault(); close(); } });
+    shots.forEach((shot) => {
+      shot.tabIndex = 0;
+      shot.setAttribute("role", "button");
+      shot.setAttribute("aria-label", `Enlarge picture: ${shot.alt}`);
+      shot.addEventListener("click", () => open(shot));
+      shot.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        open(shot);
+      });
+    });
+    viewer.querySelector(".viewer-close").addEventListener("click", close);
+    less.addEventListener("click", () => zoomTo(zoom / 1.6));
+    more.addEventListener("click", () => zoomTo(zoom * 1.6));
+
+    // Nothing in here may turn the page behind it.
+    viewer.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const size = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
+      zoomTo(zoom * Math.exp(-Math.max(-120, Math.min(120, size)) * (e.ctrlKey ? 0.01 : 0.0022)), e.clientX, e.clientY, Math.abs(size) >= 50);
+    }, { passive: false });
+    viewer.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const by = { ArrowLeft: [90, 0], ArrowRight: [-90, 0], ArrowUp: [0, 90], ArrowDown: [0, -90] }[e.key];
+      if (by) { x += by[0]; y += by[1]; place(true); }
+      else if (e.key === "+" || e.key === "=") zoomTo(zoom * 1.6);
+      else if (e.key === "-") zoomTo(zoom / 1.6);
+      else if (e.key === "0") zoomTo(1);
+      else if (!["PageUp", "PageDown", "Home", "End"].includes(e.key) && !(e.key === " " && !e.target.closest("button"))) return;
+      e.preventDefault();
+    });
+
+    const fingers = new Map();
+    let start = null;
+    let moved = false;
+    let beside = false;
+    let tapped = { at: 0, x: 0, y: 0 };
+    const grip = () => {
+      const p = [...fingers.values()];
+      const mid = { x: p.reduce((s, f) => s + f.x, 0) / p.length, y: p.reduce((s, f) => s + f.y, 0) / p.length };
+      return { ...mid, gap: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0 };
+    };
+    viewer.addEventListener("pointerdown", (e) => {
+      if (leaving || e.button || e.target.closest("button, .viewer-zoom")) return;
+      if (!fingers.size) moved = beside = false;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      viewer.setPointerCapture(e.pointerId);
+      if (fingers.size > 1) moved = true;
+      start = { ...grip(), zoom, px: x, py: y, onPicture: fingers.size > 1 ? start?.onPicture : e.target === pic };
+    });
+    viewer.addEventListener("pointermove", (e) => {
+      if (!fingers.has(e.pointerId)) return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const now = grip();
+      if (!moved && Math.hypot(now.x - start.x, now.y - start.y) < 8) return;
+      moved = true;
+      if (start.gap && now.gap) {
+        const next = Math.max(1, Math.min(MAX, (start.zoom * now.gap) / start.gap));
+        x = now.x - innerWidth / 2 - ((start.x - innerWidth / 2 - start.px) * next) / start.zoom;
+        y = now.y - innerHeight / 2 - ((start.y - innerHeight / 2 - start.py) * next) / start.zoom;
+        zoom = next;
+        place();
+      } else if (zoom > 1) {
+        x = start.px + now.x - start.x;
+        y = start.py + now.y - start.y;
+        viewer.classList.add("is-dragging");
+        place();
+      } else if (e.pointerType !== "mouse") {
+        pic.classList.remove("is-smooth");
+        pic.style.transform = `translateY(${now.y - start.y}px)`;
+        viewer.style.backgroundColor = `rgba(6, 8, 13, ${0.97 - Math.min(0.5, Math.abs(now.y - start.y) / 500)})`;
+      }
+    });
+    const lift = (e) => {
+      if (!fingers.has(e.pointerId)) return;
+      const now = grip();
+      const pinched = start.gap > 0;
+      fingers.delete(e.pointerId);
+      viewer.classList.remove("is-dragging");
+      if (fingers.size) {
+        // One finger left on the glass keeps dragging from where it is.
+        start = { ...grip(), zoom, px: x, py: y, onPicture: start.onPicture };
+        return;
+      }
+      if (e.type === "pointercancel") { viewer.style.backgroundColor = ""; return place(true); }
+      if (moved) {
+        if (zoom === 1 && !pinched && e.pointerType !== "mouse" && Math.abs(now.y - start.y) > 90 && Math.abs(now.y - start.y) > Math.abs(now.x - start.x)) return close();
+        viewer.style.backgroundColor = "";
+        return place(true);
+      }
+      // Close on the click that follows, or it would land on the page behind.
+      if (!start.onPicture) { beside = true; return; }
+      if (e.pointerType === "mouse") return zoomTo(zoom > 1 ? 1 : 2.2, e.clientX, e.clientY);
+      const again = e.timeStamp - tapped.at < 320 && Math.hypot(e.clientX - tapped.x, e.clientY - tapped.y) < 40;
+      tapped = { at: again ? 0 : e.timeStamp, x: e.clientX, y: e.clientY };
+      if (again) zoomTo(zoom > 1 ? 1 : 2.8, e.clientX, e.clientY);
+    };
+    viewer.addEventListener("click", () => { if (beside) { beside = false; close(); } });
+    viewer.addEventListener("pointerup", lift);
+    viewer.addEventListener("pointercancel", lift);
+    viewer.addEventListener("close", () => {
+      fingers.clear();
+      leaving = false;
+      viewer.classList.remove("is-dragging");
+      if (source) source.style.visibility = "";
+    });
+    addEventListener("resize", () => { if (viewer.open) place(); });
   }
 
   // ---- One scroll, one screen. Only with a mouse or trackpad on a desktop-size
