@@ -38,7 +38,7 @@
     const img = new Image();
     img.onload = () => done(img);
     img.onerror = fail;
-    img.src = `assets/blocks/${name}.png?v=0.1.13ze`;
+    img.src = `assets/blocks/${name}.png?v=0.1.13zg`;
   }));
 
   const blockScale = () => (innerWidth < 720 ? 2 : innerWidth < 2400 ? 3 : 4);
@@ -93,7 +93,9 @@
     const art = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await loadTile(n)])));
     const scale = blockScale();
     const cols = Math.ceil(innerWidth / (TILE * scale));
-    const n = stripRows(Number(rows));
+    // On phones a thin edge is enough, and only one kind of ground.
+    const phone = innerWidth <= 720;
+    const n = phone ? (top ? 2 : 1) : stripRows(Number(rows));
     canvas.width = cols * TILE;
     canvas.height = n * TILE;
     canvas.style.width = `${cols * TILE * scale}px`;
@@ -106,7 +108,7 @@
         const depth = (y + 0.5) / n;
         let name = rnd() < (depth - 0.15) * 1.45 ? to : from;
         const r = rnd();
-        if (top) name = y === 0 ? top : r < 0.07 ? "stone" : name;
+        if (top) name = y === 0 ? top : r < 0.07 && !phone ? "stone" : name;
         else if (ore && name === "stone" && r < 0.16) name = r < 0.05 ? "diamond_ore" : r < 0.1 ? "emerald_ore" : "gold_ore";
         ctx.drawImage(art[name], x * TILE, y * TILE);
       }
@@ -124,6 +126,7 @@
 
   // Night sky with stepped hills behind the window.
   const drawSky = (canvas) => {
+    if (innerWidth <= 720) return; // Hidden on phones.
     const unit = innerWidth < 2400 ? 6 : 8;
     const box = canvas.parentElement.getBoundingClientRect();
     const w = (canvas.width = Math.ceil(box.width / unit));
@@ -134,12 +137,15 @@
     const rnd = random(7);
     // Keep the sky clear behind the words.
     const text = canvas.parentElement.querySelector(".hero-text").getBoundingClientRect();
+    const art = canvas.parentElement.querySelector(".hero-window").getBoundingClientRect();
+    const shot = { l: (art.left - box.left) / unit - 2, r: (art.right - box.left) / unit + 1, t: (art.top - box.top) / unit - 7 };
     const clear = { l: (text.left - box.left) / unit - 3, r: (text.right - box.left) / unit + 3, t: (text.top - box.top) / unit - 3, b: (text.bottom - box.top) / unit };
     for (let i = 0; i < (w * h) / 210; i++) {
       ctx.fillStyle = `rgba(214, 230, 255, ${0.15 + rnd() * 0.6})`;
       const x = Math.floor(rnd() * w);
       const y = Math.floor(rnd() * h * 0.62);
       if (x > clear.l && x < clear.r && y > clear.t && y < clear.b) continue;
+      if (x > shot.l && x < shot.r && y > shot.t) continue;
       ctx.fillRect(x, y, 1, 1);
     }
     const hills = (base, step, color, trees) => {
@@ -197,14 +203,26 @@
   const tabs = [...document.querySelectorAll(".tabs button")];
   if (tabs.length) {
     let current = 0;
-    const select = (i, focus) => {
+    // On phones all screens lie side by side in a row that scrolls and snaps;
+    // everywhere else one of them shows at a time.
+    const phone = matchMedia("(max-width: 720px)");
+    const panels = document.querySelector(".panels");
+    let aim = null;
+    const select = (i, focus, swiped) => {
       current = i;
       tabs.forEach((tab, k) => {
         const on = k === i;
         tab.setAttribute("aria-selected", String(on));
         tab.tabIndex = on ? 0 : -1;
-        document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
+        document.getElementById(tab.getAttribute("aria-controls")).hidden = !on && !phone.matches;
       });
+      if (phone.matches && !swiped) {
+        const left = panels.children[i].offsetLeft - panels.children[0].offsetLeft;
+        if (Math.abs(panels.scrollLeft - left) > 2) {
+          aim = i;
+          panels.scrollTo({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+        }
+      }
       if (focus) tabs[i].focus({ preventScroll: true });
       // On phones the names are one swipeable row: keep the chosen one in view.
       const row = tabs[i].parentElement;
@@ -226,12 +244,22 @@
       if (box.top < innerHeight * 0.7 && box.bottom > innerHeight * 0.3) select(i);
     });
     const step = (by) => select((current + by + tabs.length) % tabs.length);
-    // Swiping a screenshot sideways turns the page too.
+    panels.addEventListener("touchstart", () => { aim = null; }, { passive: true });
+    panels.addEventListener("scroll", () => {
+      if (!phone.matches) return;
+      const width = panels.children[1].offsetLeft - panels.children[0].offsetLeft;
+      const i = Math.max(0, Math.min(tabs.length - 1, Math.round(panels.scrollLeft / width)));
+      // A tapped name is already marked while the row travels to it.
+      if (aim !== null) { if (i === aim) aim = null; return; }
+      if (i !== current) select(i, false, true);
+    }, { passive: true });
+    phone.addEventListener("change", () => select(current));
+    // Swiping a screenshot sideways turns the page on tablets too.
     let from = null;
     document.querySelectorAll(".panel").forEach((panel) => {
       panel.addEventListener("touchstart", (e) => { from = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
       panel.addEventListener("touchend", (e) => {
-        if (!from) return;
+        if (!from || phone.matches) return;
         const dx = e.changedTouches[0].clientX - from.clientX;
         const dy = e.changedTouches[0].clientY - from.clientY;
         from = null;
@@ -270,8 +298,12 @@
     secondary.textContent = "All downloads";
     secondary.href = "#download";
     secondary.removeAttribute("rel");
-    hint.textContent = "Vanta runs on Windows and Linux.";
-    primary.addEventListener("click", async (e) => {
+    hint.textContent = "For Windows and Linux";
+    primary.querySelector("path").setAttribute("d", "M4 0h1v1h1v1h1v1H5v4H4V3H2V2h1V1h1zM0 8h9v1H0z");
+    const send = document.getElementById("send");
+    const sendNote = send.querySelector("p");
+    send.hidden = false;
+    const share = (note) => async (e) => {
       e.preventDefault();
       const url = "https://getvanta.xyz/";
       try {
@@ -280,11 +312,14 @@
           return;
         }
         await navigator.clipboard.writeText(url);
-        hint.textContent = "Link copied — open it on your PC.";
-      } catch {
-        /* share sheet dismissed */
+        note.textContent = "Link copied. Open it on your computer.";
+      } catch (error) {
+        // Closing the share sheet is fine; anything else needs another way.
+        if (error?.name !== "AbortError") note.textContent = "Open getvanta.xyz on your computer.";
       }
-    });
+    };
+    primary.addEventListener("click", share(hint));
+    send.querySelector("button").addEventListener("click", share(sendNote));
   }
 
   // No macOS build yet: say so instead of offering a file that won't run.

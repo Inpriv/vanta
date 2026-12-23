@@ -31,6 +31,9 @@ code { font: 500 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; backgroun
 .brand { display: inline-flex; align-items: center; gap: var(--s2); color: var(--text); font-weight: 700; }
 .brand:hover { text-decoration: none; }
 .nav nav { display: flex; gap: var(--s5); margin-left: auto; }
+.nav nav .nav-get { display: none; }
+picture { display: contents; }
+picture source { display: none; }
 .nav nav a { color: var(--text-muted); font-size: var(--fs-body); transition: color var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .nav nav a:hover { color: var(--text); text-decoration: none; } }
 .menu { display: none; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); padding: 0; cursor: pointer; position: relative; }
@@ -239,7 +242,7 @@ details p { margin: 0 0 20px; max-width: 62ch; }
 @media (min-width: 981px) {
   /* Heading, names and text form one block beside the window. */
   .tour-wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); grid-template-rows: 1fr auto auto auto 1fr; column-gap: 72px; }
-  .tour, .panel { display: contents; }
+  .tour, .panels, .panel { display: contents; }
   .tour-wrap h2 { grid-area: 2 / 1; }
   .tabs { grid-area: 3 / 1; margin-top: clamp(14px, 2.6vh, 32px); }
   .tabs { gap: 3px; max-width: 380px; margin-left: -4px; }
@@ -390,13 +393,6 @@ details p { margin: 0 0 20px; max-width: 62ch; }
   .hero-inner { padding-block: 44px 36px; gap: 36px; }
   .lead { font-size: 17px; }
   .cta .btn { flex: 1 1 100%; }
-  .panel { margin-top: 20px; gap: 18px; touch-action: pan-y pinch-zoom; }
-  /* Zoom into the part that matters; a whole window is unreadable this small. */
-  .panel .window { height: 88vw; max-height: 460px; object-fit: cover; object-position: var(--focus, 24%) 0; }
-  #panel-project { --focus: 50%; }
-  #panel-launching { --focus: 100%; }
-  #panel-console { --focus: 0%; }
-  #panel-console .window { object-position: 0 100%; }
   .start { margin-top: 48px; }
   .kit { grid-template-columns: 1fr; gap: 28px; margin-top: 36px; }
   .kit li { grid-template-columns: 40px minmax(0, 1fr); gap: 16px; }
@@ -503,3 +499,75 @@ body, body *, body *::before { font-variant-ligatures: none !important; }
 @media (min-width: 721px) and (max-width: 980px) { .hero-window { justify-self: start; width: min(100%, 640px); } }
 @media (min-width: 981px) and (max-height: 1040px) { .stats div { padding-block: 16px; } .stats dt { line-height: 1.4; } .perf { margin-top: 32px; } }
 @media (min-width: 981px) and (max-height: 860px) { .stats div { padding-block: 11px; } .perf { margin-top: 18px; } .panel-text { min-height: 116px; } }
+
+.send[hidden] { display: none; }
+.send { max-width: 480px; margin-top: 22px; }
+.send p { margin: 0 0 14px; color: var(--muted); }
+.send .btn { width: 100%; height: 52px; font-size: 18px; }
+@media (min-width: 721px) and (max-width: 980px) { .panel { touch-action: pan-y pinch-zoom; } .hero h1 { max-width: 20ch; font-size: 52px; } }
+
+/* ---- Phones ---- */
+@media (max-width: 720px) {
+  .wrap { width: calc(100% - 36px); }
+
+  /* Header: the name and the menu. The page itself has the download button. */
+  .nav .btn-small { display: none; }
+  .nav-inner { justify-content: space-between; }
+  .menu { width: 48px; height: 48px; margin-right: -12px; background: none; border: 0; }
+  .menu span { left: 13px; right: 13px; }
+  .menu span:first-child { top: 18px; }
+  .menu span:last-child { top: 27px; }
+  .menu[aria-expanded="true"] span:first-child, .menu[aria-expanded="true"] span:last-child { top: 23px; }
+  .nav nav { padding-inline: 18px; }
+  .nav nav .nav-get { display: block; color: var(--accent); }
+  .nav nav a { padding: 15px 0; }
+
+  /* First screen: words, one button, and the whole app window. No scenery behind the words. */
+  .hero > .hero-inner { flex: 1; display: flex; flex-direction: column; gap: 0; margin-block: 0; padding-block: 26px 0; }
+  .hero-text { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: center; }
+  .hero h1, .hero .lead, .cta .btn-primary { grid-column: 1 / -1; }
+  .hero h1 { max-width: none; font-size: clamp(27px, 8.9vw, 50px); line-height: 1.1; }
+  .hero .lead { margin-top: 14px; font-size: 17px; }
+  .cta { display: contents; }
+  .cta .btn-primary { height: 54px; margin-top: 22px; padding-inline: 12px; font-size: 19px; white-space: nowrap; }
+  .cta .btn-ghost { grid-area: 4 / 2; height: 48px; padding: 0; border: 0; color: var(--accent); font: 400 15px var(--font); }
+  .hint { grid-area: 4 / 1; margin: 0; font-size: 15px; }
+  .sky { display: none; }
+  .hero-window { margin-block: auto; border-radius: var(--r-lg); box-shadow: none; }
+  .hero .hero-inner { padding-bottom: 20px; }
+
+  /* Tour: swipe from one screen to the next. */
+  .tabs { margin-inline: -18px; padding-inline: 18px; }
+  .panels { display: flex; align-items: flex-start; gap: 36px; margin: 16px -18px 0; padding-inline: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 18px; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .panels::-webkit-scrollbar { display: none; }
+  .panel { flex: 0 0 100%; margin: 0; gap: 16px; scroll-snap-align: start; scroll-snap-stop: always; }
+  .panel .window { border-radius: var(--r-lg); box-shadow: none; }
+  .panel-text { min-height: 0; }
+  .panel-text h3 { font-size: 22px; }
+  .panel-text p { margin-top: 8px; font-size: 16px; line-height: 1.5; }
+
+  .layer > .wrap { padding-block: 40px; }
+  h2, .answers h2 { font-size: 28px; }
+  .kit { gap: 24px; }
+  .kit h3 { font-size: 18px; }
+  .stats dt { line-height: 1.4; }
+  .perf .note a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+
+  /* Status: four short facts, two by two. */
+  #status h2 { margin-bottom: 30px; }
+  .status-metrics { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+  .status-metrics div { display: block; padding: 12px 0; }
+  .status-metrics dt { font-size: 14px; }
+  .status-metrics dd { justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .status-metrics dd { font-size: 15px; }
+  .status-refresh { padding: 14px 0; margin: -14px 0; font-size: 14px; }
+
+  /* Downloads: one tidy list per system. */
+  .download h2 { font-size: 34px; }
+  .release .lead { font-size: 15px; }
+  .downloads { gap: 0; border: 2px solid #272038; border-radius: var(--r-md); overflow: hidden; }
+  .dl { border: 0; border-radius: 0; padding: 12px 52px 12px 16px; }
+  .dl + .dl { border-top: 1px solid #272038; }
+  .dl strong { font-size: 17px; }
+}
+@media (max-width: 720px) and (hover: none) { .menu { height: 48px; } }

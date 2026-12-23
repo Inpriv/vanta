@@ -8,9 +8,9 @@
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#0b0c0e">
   <link rel="canonical" href="https://getvanta.xyz/">
-  <link rel="icon" href="favicon.ico?v=0.1.13ze" sizes="any">
-  <link rel="icon" href="assets/favicon-32.png?v=0.1.13ze" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=0.1.13ze">
+  <link rel="icon" href="favicon.ico?v=0.1.13zg" sizes="any">
+  <link rel="icon" href="assets/favicon-32.png?v=0.1.13zg" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=0.1.13zg">
   <meta property="og:site_name" content="Vanta">
   <meta property="og:title" content="Vanta — Fast, Minimal Minecraft Launcher (Windows &amp; Linux)">
   <meta property="og:description" content="Free, open-source launcher for Minecraft: Java Edition. Native and instant, with Fabric, Quilt, Forge, NeoForge, Modrinth and Java handled for you. No telemetry.">
@@ -127,18 +127,19 @@
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     if (!location.hash) window.scrollTo(0, 0);
   </script>
-  <link rel="stylesheet" href="assets/tokens.css?v=0.1.13ze">
-  <link rel="stylesheet" href="assets/site.css?v=0.1.13ze">
+  <link rel="stylesheet" href="assets/tokens.css?v=0.1.13zg">
+  <link rel="stylesheet" href="assets/site.css?v=0.1.13zg">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="nav">
     <div class="wrap nav-inner">
       <a class="brand" href="#top" aria-label="Vanta home">
-        <img class="pixel" src="assets/logo-px.png?v=0.1.13ze" width="28" height="28" alt="">
+        <img class="pixel" src="assets/logo-px.png?v=0.1.13zg" width="28" height="28" alt="">
         <span>Vanta</span>
       </a>
       <nav id="site-nav" aria-label="Primary">
+        <a class="nav-get" href="#download">Download</a>
         <a href="#tour">Tour</a>
         <a href="#features">Features</a>
         <a href="#faq">FAQ</a>
@@ -168,7 +169,7 @@
           </div>
           <p class="hint" id="download-hint">Free and open source, for Windows and Linux.</p>
         </div>
-        <img class="window hero-window" src="assets/screenshots/home.webp?v=0.1.13ze" width="800" height="520" alt="The Vanta home screen showing the featured instance and a Play button" fetchpriority="high">
+        <picture><source media="(max-width: 720px)" srcset="assets/screenshots/phone/home.webp?v=0.1.13zg" width="1200" height="780"><img class="window hero-window" src="assets/screenshots/home.webp?v=0.1.13zg" width="800" height="520" alt="The Vanta home screen showing the featured instance and a Play button" fetchpriority="high"></picture>
       </div>
       <a class="dig" href="#tour" aria-label="Scroll down to the tour"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 9 9" fill="currentColor" shape-rendering="crispEdges"><path d="M1 3h1v1h1v1h1v1h1V5h1V4h1V3h1v1H7v1H6v1H5v1H4V6H3V5H2V4H1z"/></svg></a>
       <canvas class="strata pixel" data-top="grass" data-from="dirt" data-to="dirt" data-rows="3" aria-hidden="true"></canvas>
@@ -187,33 +188,35 @@
             <button type="button" role="tab" id="tab-cosmetics" aria-controls="panel-cosmetics" aria-selected="false" tabindex="-1"><i class="ic" style="--i:url(/assets/icons/user.png)" aria-hidden="true"></i>Skins</button>
             <button type="button" role="tab" id="tab-console" aria-controls="panel-console" aria-selected="false" tabindex="-1"><i class="ic" style="--i:url(/assets/icons/terminal.png)" aria-hidden="true"></i>Console</button>
           </div>
+          <div class="panels">
           <div class="panel" role="tabpanel" id="panel-library" aria-labelledby="tab-library">
             <div class="panel-text"><h3>Every instance in one place</h3><p>Vanilla next to Forge next to a 300-mod pack, each in its own folder. Nothing leaks from one into another.</p></div>
-            <img class="window" src="assets/screenshots/library.webp?v=0.1.13ze" width="800" height="520" loading="lazy" alt="Library with instance cards">
+            <picture><source media="(max-width: 720px)" srcset="assets/screenshots/phone/library.webp?v=0.1.13zg" width="1200" height="780"><img class="window" src="assets/screenshots/library.webp?v=0.1.13zg" width="800" height="520" loading="lazy" alt="Library with instance cards"></picture>
           </div>
           <div class="panel" role="tabpanel" id="panel-instance" aria-labelledby="tab-instance">
             <div class="panel-text"><h3>Turn a mod off without deleting it</h3><p>Mods, resource packs and shaders are listed with switches. When updates exist, one button gets them all.</p></div>
-            <img class="window" src="assets/screenshots/instance.webp?v=0.1.13ze" width="800" height="520" loading="lazy" alt="Instance page listing installed mods with on and off switches">
+            <picture><source media="(max-width: 720px)" srcset="assets/screenshots/phone/instance.webp?v=0.1.13zg" width="1200" height="780"><img class="window" src="assets/screenshots/instance.webp?v=0.1.13zg" width="800" height="520" loading="lazy" alt="Instance page listing installed mods with on and off switches"></picture>
           </div>
           <div class="panel" role="tabpanel" id="panel-browse" aria-labelledby="tab-browse">
             <div class="panel-text"><h3>All of Modrinth, inside the launcher</h3><p>Search mods, packs, shaders and modpacks. Results only show what works with the instance you picked.</p></div>
-            <img class="window" src="assets/screenshots/browse.webp?v=0.1.13ze" width="800" height="520" loading="lazy" alt="Browsing mods from Modrinth">
+            <picture><source media="(max-width: 720px)" srcset="assets/screenshots/phone/browse.webp?v=0.1.13zg" width="1200" height="780"><img class="window" src="assets/screenshots/browse.webp?v=0.1.13zg" width="800" height="520" loading="lazy" alt="Browsing mods from Modrinth"></picture>
           </div>
           <div class="panel" role="tabpanel" id="panel-project" aria-labelledby="tab-project">
             <div class="panel-text"><h3>Dependencies come along</h3><p>Read about a mod, choose the instance, press Install. Anything it needs is installed with it.</p></div>
-            <img class="window" src="assets/screenshots/project.webp?v=0.1.13ze" width="800" height="520" loading="lazy" alt="Details of a mod with an Install button">
+            <picture><source media="(max-width: 720px)" srcset="assets/screenshots/phone/project.webp?v=0.1.13zg" width="1200" height="780"><img class="window" src="assets/screenshots/project.webp?v=0.1.13zg" width="800" height="520" loading="lazy" alt="Details of a mod with an Install button"></picture>
           </div>
           <div class="panel" role="tabpanel" id="panel-launching" aria-labelledby="tab-launching">
             <div class="panel-text"><h3>One button, start to finish</h3><p>Play fills with progress while files download, then becomes Stop while the game runs.</p></div>
-            <img class="window" src="assets/screenshots/launching.webp?v=0.1.13ze" width="800" height="520" loading="lazy" alt="Play button filling with live download progress">
+            <picture><source media="(max-width: 720px)" srcset="assets/screenshots/phone/launching.webp?v=0.1.13zg" width="1200" height="780"><img class="window" src="assets/screenshots/launching.webp?v=0.1.13zg" width="800" height="520" loading="lazy" alt="Play button filling with live download progress"></picture>
           </div>
           <div class="panel" role="tabpanel" id="panel-cosmetics" aria-labelledby="tab-cosmetics">
             <div class="panel-text"><h3>Your skin follows you</h3><p>Vanta uses your account skin, or upload another. Other Vanta players on Fabric see it too.</p></div>
-            <img class="window" src="assets/screenshots/cosmetics.webp?v=0.1.13ze" width="800" height="520" loading="lazy" alt="Cosmetics page with a skin preview">
+            <picture><source media="(max-width: 720px)" srcset="assets/screenshots/phone/cosmetics.webp?v=0.1.13zg" width="1200" height="780"><img class="window" src="assets/screenshots/cosmetics.webp?v=0.1.13zg" width="800" height="520" loading="lazy" alt="Cosmetics page with a skin preview"></picture>
           </div>
           <div class="panel" role="tabpanel" id="panel-console" aria-labelledby="tab-console">
             <div class="panel-text"><h3>See what went wrong</h3><p>Live game log with filters for warnings and errors. After a crash, Vanta points at the likely cause.</p></div>
-            <img class="window" src="assets/screenshots/console.webp?v=0.1.13ze" width="800" height="520" loading="lazy" alt="Game console with coloured log lines">
+            <picture><source media="(max-width: 720px)" srcset="assets/screenshots/phone/console.webp?v=0.1.13zg" width="1200" height="780"><img class="window" src="assets/screenshots/console.webp?v=0.1.13zg" width="800" height="520" loading="lazy" alt="Game console with coloured log lines"></picture>
+          </div>
           </div>
         </div>
       </div>
@@ -224,12 +227,12 @@
       <div class="wrap">
         <h2>The boring parts, done for you.</h2>
         <ul class="kit">
-          <li><img class="pixel" src="assets/blocks/planks.png?v=0.1.13ze" width="16" height="16" alt=""><div><h3>Fabric, Quilt, Forge, NeoForge</h3><p>Pick a loader when you create an instance. Vanta installs it and keeps it current.</p></div></li>
-          <li><img class="pixel" src="assets/blocks/grass.png?v=0.1.13ze" width="16" height="16" alt=""><div><h3>Microsoft sign-in</h3><p>Sign in with the account that owns the game and switch between several. Tokens stay in your system keychain.</p></div></li>
-          <li><img class="pixel" src="assets/blocks/gold_ore.png?v=0.1.13ze" width="16" height="16" alt=""><div><h3>The right Java, every time</h3><p>Old versions need old Java and new ones need new. Vanta downloads the one that fits.</p></div></li>
-          <li><img class="pixel" src="assets/blocks/tnt.png?v=0.1.13ze" width="16" height="16" alt=""><div><h3>Modpacks in and out</h3><p>Open any .mrpack file, or export an instance to share with friends.</p></div></li>
-          <li><img class="pixel" src="assets/blocks/stone.png?v=0.1.13ze" width="16" height="16" alt=""><div><h3>Offline players</h3><p>Once you are signed in, add username-only players for LAN worlds and offline-mode servers.</p></div></li>
-          <li><img class="pixel" src="assets/blocks/obsidian.png?v=0.1.13ze" width="16" height="16" alt=""><div><h3>No telemetry</h3><p>No analytics and no tracking. Updates are signed, and Vanta asks before installing one.</p></div></li>
+          <li><img class="pixel" src="assets/blocks/planks.png?v=0.1.13zg" width="16" height="16" alt=""><div><h3>Fabric, Quilt, Forge, NeoForge</h3><p>Pick a loader when you create an instance. Vanta installs it and keeps it current.</p></div></li>
+          <li><img class="pixel" src="assets/blocks/grass.png?v=0.1.13zg" width="16" height="16" alt=""><div><h3>Microsoft sign-in</h3><p>Sign in with the account that owns the game and switch between several. Tokens stay in your system keychain.</p></div></li>
+          <li><img class="pixel" src="assets/blocks/gold_ore.png?v=0.1.13zg" width="16" height="16" alt=""><div><h3>The right Java, every time</h3><p>Old versions need old Java and new ones need new. Vanta downloads the one that fits.</p></div></li>
+          <li><img class="pixel" src="assets/blocks/tnt.png?v=0.1.13zg" width="16" height="16" alt=""><div><h3>Modpacks in and out</h3><p>Open any .mrpack file, or export an instance to share with friends.</p></div></li>
+          <li><img class="pixel" src="assets/blocks/stone.png?v=0.1.13zg" width="16" height="16" alt=""><div><h3>Offline players</h3><p>Once you are signed in, add username-only players for LAN worlds and offline-mode servers.</p></div></li>
+          <li><img class="pixel" src="assets/blocks/obsidian.png?v=0.1.13zg" width="16" height="16" alt=""><div><h3>No telemetry</h3><p>No analytics and no tracking. Updates are signed, and Vanta asks before installing one.</p></div></li>
         </ul>
         <div class="perf" id="performance">
           <dl class="stats">
@@ -279,6 +282,10 @@
           <p class="lead" id="release-line">Latest release from GitHub.</p>
           <p class="release-links"><a data-asset="sums" href="https://github.com/Inpriv/vanta/releases/latest">Checksums</a><a href="https://github.com/Inpriv/vanta/releases">Older versions</a></p>
         </div>
+        <div class="send" id="send" hidden>
+          <p>You need a Windows or Linux computer to run Vanta. Send yourself the link and open it there.</p>
+          <button class="btn btn-primary" type="button">Send to my computer</button>
+        </div>
         <div class="platforms">
           <div>
             <h3>Windows</h3>
@@ -319,12 +326,12 @@
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <div class="brand"><img class="pixel" src="assets/logo-px.png?v=0.1.13ze" width="24" height="24" alt=""><span>Vanta</span></div>
+      <div class="brand"><img class="pixel" src="assets/logo-px.png?v=0.1.13zg" width="24" height="24" alt=""><span>Vanta</span></div>
       <p class="footer-links"><a href="https://github.com/Inpriv/vanta">GitHub</a><a href="https://github.com/Inpriv/vanta/blob/main/LICENSE">GPL-3.0-or-later</a><a href="https://github.com/Inpriv/vanta/blob/main/SECURITY.md">Security</a><a href="/privacy">Privacy policy</a></p>
       <p class="legal">NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p>
       <p class="legal legal-files">Vanta downloads game files from official sources and never redistributes them.</p>
     </div>
   </footer>
-  <script src="assets/site.js?v=0.1.13ze" defer></script>
+  <script src="assets/site.js?v=0.1.13zg" defer></script>
 </body>
 </html>
