@@ -1,4 +1,4 @@
-// Scroll reveal + OS-aware download links from the latest GitHub release.
+// Pixel scenery, screenshot tour and OS-aware download links from the latest GitHub release.
 (() => {
   "use strict";
   const doc = document.documentElement;
@@ -8,17 +8,6 @@
   // settled, make sure a reload without a #section link is at the top.
   if (!location.hash) {
     addEventListener("load", () => { if (scrollY < 200) scrollTo(0, 0); }, { once: true });
-  }
-
-  // No pinch zoom: Safari ignores user-scalable=no, so stop its gestures too.
-  for (const g of ["gesturestart", "gesturechange"]) addEventListener(g, (e) => e.preventDefault(), { passive: false });
-
-  // Long-pressing a link or picture on a phone opens the browser's link menu;
-  // the site should feel like an app, so skip it on touch screens.
-  if (matchMedia("(hover: none)").matches) {
-    addEventListener("contextmenu", (e) => {
-      if (e.target.closest("a, button, img, .slot")) e.preventDefault();
-    });
   }
 
   // Mobile menu.
@@ -31,23 +20,227 @@
     };
     menu.addEventListener("click", () => setOpen(menu.getAttribute("aria-expanded") !== "true"));
     nav.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setOpen(false)));
+    document.addEventListener("click", (e) => { if (!e.target.closest(".nav")) setOpen(false); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
   }
 
-  // Reveal on scroll.
-  const items = document.querySelectorAll(".reveal");
-  if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) {
-          e.target.classList.add("in");
-          io.unobserve(e.target);
+  // ---- Pixel scenery. Everything is drawn once per width from a fixed seed,
+  // so it never moves, costs nothing while scrolling and looks the same on reload.
+  const TILE = 16;
+  const random = (seed) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const tiles = {};
+  const loadTile = (name) => (tiles[name] ||= new Promise((done, fail) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = fail;
+    img.src = `assets/blocks/${name}.png?v=0.1.13p`;
+  }));
+
+  const blockScale = () => (innerWidth < 720 ? 2 : innerWidth < 2400 ? 3 : 4);
+
+  // Short screens get thinner ground, so the content keeps its room.
+  const stripRows = (n) => (innerWidth < 720 || innerHeight < 820 ? Math.min(n, 2) : Math.min(n, 3));
+
+  // Ore veins in the rock beside the content, only where a wide screen leaves
+  // room for them.
+  const drawVeins = async (layer, index) => {
+    layer.querySelector(".veins")?.remove();
+    const scale = blockScale();
+    const size = TILE * scale;
+    const side = Math.floor((layer.querySelector(".wrap").getBoundingClientRect().left - 40) / size);
+    if (side < 3) return;
+    const ores = [["stone", "stone", "gold_ore"], ["emerald_ore", "diamond_ore", "gold_ore", "stone"], ["obsidian", "diamond_ore", "obsidian"]][index];
+    const art = Object.fromEntries(await Promise.all(ores.map(async (n) => [n, await loadTile(n)])));
+    const cols = Math.ceil(innerWidth / size);
+    const rows = Math.floor(layer.offsetHeight / size);
+    const canvas = document.createElement("canvas");
+    canvas.className = "veins pixel";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.width = cols * TILE;
+    canvas.height = rows * TILE;
+    canvas.style.width = `${cols * size}px`;
+    canvas.style.height = `${rows * size}px`;
+    const ctx = canvas.getContext("2d");
+    const rnd = random(311 + index * 53);
+    for (const right of [false, true]) {
+      for (let y = 1; y < rows - 2; y += 3 + Math.floor(rnd() * 3)) {
+        const ore = ores[Math.floor(rnd() * ores.length)];
+        let cx = Math.floor(rnd() * side);
+        let cy = y;
+        ctx.globalAlpha = 0.22 + rnd() * 0.3;
+        const seen = new Set();
+        for (let k = 2 + Math.floor(rnd() * 4); k > 0; k--) {
+          const key = `${cx},${cy}`;
+          if (!seen.has(key)) ctx.drawImage(art[ore], (right ? cols - 1 - cx : cx) * TILE, cy * TILE);
+          seen.add(key);
+          if (rnd() < 0.6) cx = Math.max(0, Math.min(side - 1, cx + (rnd() < 0.5 ? -1 : 1)));
+          else cy = Math.min(rows - 1, cy + 1);
         }
       }
-    }, { rootMargin: "0px 0px -8% 0px" });
-    items.forEach((el) => io.observe(el));
-  } else {
-    items.forEach((el) => el.classList.add("in"));
+    }
+    layer.prepend(canvas);
+  };
+
+  // A strip of blocks where one material gives way to the next.
+  const drawStrata = async (canvas, index) => {
+    const { top, from, to, rows, ore } = canvas.dataset;
+    const names = [...new Set([top, from, to, "stone", "gold_ore", "diamond_ore", "emerald_ore"].filter(Boolean))];
+    const art = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await loadTile(n)])));
+    const scale = blockScale();
+    const cols = Math.ceil(innerWidth / (TILE * scale));
+    const n = stripRows(Number(rows));
+    canvas.width = cols * TILE;
+    canvas.height = n * TILE;
+    canvas.style.width = `${cols * TILE * scale}px`;
+    canvas.style.height = `${n * TILE * scale}px`;
+    const ctx = canvas.getContext("2d");
+    const rnd = random(41 + index * 97);
+    const next = getComputedStyle(canvas.closest(".screen").nextElementSibling).backgroundColor;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < cols; x++) {
+        const depth = (y + 0.5) / n;
+        let name = rnd() < (depth - 0.15) * 1.45 ? to : from;
+        const r = rnd();
+        if (top) name = y === 0 ? top : r < 0.07 ? "stone" : name;
+        else if (ore && name === "stone" && r < 0.16) name = r < 0.05 ? "diamond_ore" : r < 0.1 ? "emerald_ore" : "gold_ore";
+        ctx.drawImage(art[name], x * TILE, y * TILE);
+      }
+    }
+    // Daylight runs out on the way down; the last row meets the section below.
+    const [r, g, b] = next.match(/\d+/g);
+    const start = top ? 0.12 : 0.62;
+    for (let y = 0; y < n; y++) {
+      const t = n === 1 ? 1 : y / (n - 1);
+      const mid = top ? start + (0.82 - start) * t : 0.45 + Math.abs(t - 0.4) * 0.62;
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(0.86, mid)})`;
+      ctx.fillRect(0, y * TILE, canvas.width, TILE);
+    }
+  };
+
+  // Night sky with stepped hills behind the window.
+  const drawSky = (canvas) => {
+    const unit = innerWidth < 2400 ? 6 : 8;
+    const box = canvas.parentElement.getBoundingClientRect();
+    const w = (canvas.width = Math.ceil(box.width / unit));
+    const h = (canvas.height = Math.ceil(box.height / unit));
+    canvas.style.width = `${w * unit}px`;
+    canvas.style.height = `${h * unit}px`;
+    const ctx = canvas.getContext("2d");
+    const rnd = random(7);
+    // Keep the sky clear behind the words.
+    const text = canvas.parentElement.querySelector(".hero-text").getBoundingClientRect();
+    const clear = { l: (text.left - box.left) / unit - 3, r: (text.right - box.left) / unit + 3, t: (text.top - box.top) / unit - 3, b: (text.bottom - box.top) / unit };
+    for (let i = 0; i < (w * h) / 210; i++) {
+      ctx.fillStyle = `rgba(214, 230, 255, ${0.15 + rnd() * 0.6})`;
+      const x = Math.floor(rnd() * w);
+      const y = Math.floor(rnd() * h * 0.62);
+      if (x > clear.l && x < clear.r && y > clear.t && y < clear.b) continue;
+      ctx.fillRect(x, y, 1, 1);
+    }
+    const hills = (base, step, color, trees) => {
+      let y = Math.floor(h * base);
+      for (let x = 0; x < w; x += step) {
+        const r = rnd();
+        y += r < 0.3 ? -2 : r > 0.7 ? 2 : 0;
+        y = Math.max(Math.floor(h * (base - 0.1)), Math.min(Math.floor(h * (base + 0.08)), y));
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, step, h - y);
+        if (trees && rnd() < 0.24) {
+          const t = 4 + Math.floor(rnd() * 3);
+          ctx.fillRect(x + 2, y - t, 2, t);
+          ctx.fillRect(x - 1, y - t - 4, 8, 5);
+          ctx.fillRect(x + 1, y - t - 6, 4, 2);
+        }
+      }
+    };
+    hills(0.62, 8, "#16263f", false);
+    hills(0.76, 6, "#0f1a2c", true);
+  };
+
+  const sky = document.getElementById("sky");
+  const strips = [...document.querySelectorAll(".strata")];
+  const measure = () => {
+    const px = (name, value) => doc.style.setProperty(name, `${Math.round(value)}px`);
+    px("--nav", document.querySelector(".nav").offsetHeight);
+    px("--strata", stripRows(3) * TILE * blockScale());
+    px("--footer", document.querySelector(".footer").offsetHeight);
+  };
+  const paint = () => {
+    measure();
+    // The strips set the height of the hero, so the sky goes last.
+    Promise.all(strips.map((c, i) => drawStrata(c, i).catch(() => { c.style.display = "none"; })))
+      .then(() => sky && drawSky(sky));
+    document.querySelectorAll(".layer").forEach((l, i) => drawVeins(l, i).catch(() => {}));
+  };
+  let paintedWidth = innerWidth;
+  let paintedHeight = innerHeight;
+  let paintTimer;
+  addEventListener("resize", () => {
+    // Phone address bars only change the height, and only a little.
+    if (innerWidth === paintedWidth && (innerWidth < 981 || innerHeight === paintedHeight)) return;
+    paintedWidth = innerWidth;
+    paintedHeight = innerHeight;
+    clearTimeout(paintTimer);
+    paintTimer = setTimeout(paint, 120);
+  });
+  // The web fonts change the height of the footer and the words in the sky.
+  document.fonts?.ready.then(() => { measure(); if (sky) drawSky(sky); });
+  addEventListener("load", measure, { once: true });
+
+  // Tour: a tab list. Arrow keys move along it, and the number keys work
+  // like in game while it is on screen.
+  const tabs = [...document.querySelectorAll(".tabs button")];
+  if (tabs.length) {
+    let current = 0;
+    const select = (i, focus) => {
+      current = i;
+      tabs.forEach((tab, k) => {
+        const on = k === i;
+        tab.setAttribute("aria-selected", String(on));
+        tab.tabIndex = on ? 0 : -1;
+        document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
+      });
+      if (focus) tabs[i].focus({ preventScroll: true });
+      // On phones the names are one swipeable row: keep the chosen one in view.
+      const row = tabs[i].parentElement;
+      if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: tabs[i].offsetLeft - (row.clientWidth - tabs[i].offsetWidth) / 2, behavior: "smooth" });
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => select(i));
+      tab.addEventListener("keydown", (e) => {
+        const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        select((to + tabs.length) % tabs.length, true);
+      });
+    });
+    addEventListener("keydown", (e) => {
+      const i = Number(e.key) - 1;
+      if (!tabs[i] || e.ctrlKey || e.metaKey || e.altKey) return;
+      const box = document.getElementById("tour").getBoundingClientRect();
+      if (box.top < innerHeight * 0.7 && box.bottom > innerHeight * 0.3) select(i);
+    });
+    const step = (by) => select((current + by + tabs.length) % tabs.length);
+    // Swiping a screenshot sideways turns the page too.
+    let from = null;
+    document.querySelectorAll(".panel").forEach((panel) => {
+      panel.addEventListener("touchstart", (e) => { from = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+      panel.addEventListener("touchend", (e) => {
+        if (!from) return;
+        const dx = e.changedTouches[0].clientX - from.clientX;
+        const dy = e.changedTouches[0].clientY - from.clientY;
+        from = null;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6) step(dx < 0 ? 1 : -1);
+      }, { passive: true });
+    });
+    select(0);
   }
+  paint();
 
   // Download detection.
   const ua = navigator.userAgent;
@@ -59,6 +252,7 @@
     appimage: (n) => /\.AppImage$/.test(n),
     deb: (n) => /_amd64\.deb$/.test(n),
     arch: (n) => /\.pkg\.tar\.zst$/.test(n),
+    sums: (n) => n === "SHA256SUMS.txt",
     tar: (n) => /-linux\.tar\.gz$/.test(n),
   };
   const preferred = os === "windows" ? "setup" : os === "linux" ? "linux" : null;
@@ -102,38 +296,119 @@
     hint.textContent = "Vanta runs on Windows and Linux for now.";
   }
 
-  // Hotbar: the selected slot steps along, like scrolling through blocks.
-  const slots = [...document.querySelectorAll(".hotbar .slot")];
-  if (slots.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    let sel = 0;
-    setInterval(() => {
-      slots[sel].classList.remove("on");
-      sel = (sel + 1) % slots.length;
-      slots[sel].classList.add("on");
-    }, 1400);
-  }
-
-  // Swipeable gallery (phones): the centred shot is fully lit and the others
-  // fade with their distance from the middle, in both directions.
-  const gallery = document.querySelector(".gallery");
-  if (gallery && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const shots = [...gallery.children];
-    let queued = false;
-    const update = () => {
-      queued = false;
-      const swipeable = gallery.scrollWidth > gallery.clientWidth + 1;
-      const mid = gallery.scrollLeft + gallery.clientWidth / 2;
-      for (const s of shots) {
-        if (!swipeable) { s.style.opacity = ""; continue; }
-        const d = Math.min(1, Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid) / s.offsetWidth);
-        s.style.opacity = String(1 - 0.6 * d);
-      }
+  // ---- One scroll, one screen. Only with a mouse or trackpad on a desktop-size
+  // window: touch keeps its own scrolling, and so does anyone who asked for
+  // reduced motion. A screen that doesn't fit scrolls normally to its edge first.
+  const screens = [...document.querySelectorAll(".screen")];
+  const depth = document.querySelector(".depth");
+  const paging = matchMedia("(min-width: 981px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+  const navHeight = () => document.querySelector(".nav").offsetHeight;
+  const lastTop = () => doc.scrollHeight - innerHeight;
+  const topOf = (el) => Math.min(lastTop(), Math.round(el.getBoundingClientRect().top + scrollY - navHeight()));
+  const currentScreen = () => {
+    let found = 0;
+    screens.forEach((el, i) => { if (topOf(el) <= scrollY + (innerHeight - navHeight()) * 0.45) found = i; });
+    return found;
+  };
+  // The last screen owns the footer too.
+  const endOf = (i) => (i === screens.length - 1 ? lastTop()
+    : Math.min(lastTop(), Math.max(topOf(screens[i]), Math.round(screens[i].getBoundingClientRect().bottom + scrollY - innerHeight))));
+  let moving = 0;
+  let movedAt = 0;
+  const glideTo = (target) => {
+    cancelAnimationFrame(moving);
+    const from = scrollY;
+    const distance = target - from;
+    if (Math.abs(distance) < 2) return;
+    const time = Math.min(1100, 620 + Math.abs(distance) * 0.12);
+    const started = performance.now();
+    const frame = (t) => {
+      const k = Math.min(1, Math.max(0, (t - started) / time));
+      const eased = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      scrollTo({ top: from + distance * eased, behavior: "instant" });
+      if (k < 1) moving = requestAnimationFrame(frame);
+      else { moving = 0; movedAt = performance.now(); }
     };
-    const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
-    gallery.addEventListener("scroll", queue, { passive: true });
-    addEventListener("resize", queue);
-    update();
-  }
+    moving = requestAnimationFrame(frame);
+  };
+  // Returns false when the browser should just scroll.
+  const turn = (down, amount) => {
+    const i = currentScreen();
+    const top = topOf(screens[i]);
+    const bottom = endOf(i);
+    const room = down ? bottom - scrollY : scrollY - top;
+    if (room > 12) {
+      if (room > amount) return false;
+      glideTo(down ? bottom : top);
+      return true;
+    }
+    const next = screens[i + (down ? 1 : -1)];
+    // Going up into a tall screen lands on its end, where reading left off.
+    if (next) glideTo(down ? topOf(next) : endOf(i - 1));
+    return true;
+  };
+
+  let wheelAt = 0;
+  let wheelSize = 0;
+  addEventListener("wheel", (e) => {
+    if (!paging.matches || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const size = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
+    const now = performance.now();
+    // A trackpad keeps sending ever smaller steps after the fingers lift.
+    // Those belong to the scroll that already happened.
+    const fresh = now - wheelAt > 140 || size > wheelSize * 1.35 + 4 || (size >= 60 && size === wheelSize && now - movedAt > 120);
+    wheelAt = now;
+    wheelSize = size;
+    if (moving) return e.preventDefault();
+    if (!fresh && now - movedAt < 900) return e.preventDefault();
+    if (size < 3) return e.preventDefault();
+    if (turn(e.deltaY > 0, size)) e.preventDefault();
+  }, { passive: false });
+
+  addEventListener("keydown", (e) => {
+    if (!paging.matches || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    if (e.key === " " && e.target.closest("a, button, summary")) return;
+    const down = { ArrowDown: true, PageDown: true, " ": !e.shiftKey, ArrowUp: false, PageUp: false }[e.key];
+    if (down === undefined) return;
+    if (moving || turn(down, e.key.startsWith("Arrow") ? 60 : innerHeight * 0.85)) e.preventDefault();
+  });
+
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest('a[href^="#"]');
+    const target = link && document.getElementById(link.getAttribute("href").slice(1));
+    const screen = target?.closest(".screen");
+    if (!screen || !paging.matches) return;
+    e.preventDefault();
+    history.replaceState(null, "", screen === screens[0] ? location.pathname : link.getAttribute("href"));
+    glideTo(topOf(screen));
+    // Keep keyboard users where they just went.
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  });
+
+  // Never rest between two screens, for example after resizing the window or
+  // dragging the scrollbar.
+  const settle = () => {
+    if (!paging.matches || moving) return;
+    const i = currentScreen();
+    const top = topOf(screens[i]);
+    const bottom = endOf(i);
+    if (scrollY < top - 2) glideTo(top);
+    else if (scrollY > bottom + 2) glideTo(bottom);
+  };
+  let resting;
+  const mark = () => {
+    const i = currentScreen();
+    depth.querySelectorAll("a").forEach((a, k) => (k === i ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    clearTimeout(resting);
+    resting = setTimeout(settle, 350);
+  };
+  const syncPaging = () => { depth.hidden = !paging.matches; };
+  paging.addEventListener("change", syncPaging);
+  syncPaging();
+  addEventListener("scroll", mark, { passive: true });
+  addEventListener("resize", mark);
+  mark();
 
   // Status board: live health of the cosmetics API, checked from the browser.
   // The response never contains anything sensitive: status, version, uptime.
@@ -157,13 +432,11 @@
       return `${m} min`;
     };
     const stamp = () => {
-      if (checked) checked.textContent = `Last checked ${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.`;
+      if (checked) checked.textContent = `${new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
     };
     const check = async () => {
-      statusRow.classList.remove("is-ok", "is-down");
       statusRow.classList.add("is-checking");
-      badge.textContent = "Checking…";
-      metrics.hidden = true;
+      if (badge.textContent !== "Operational") badge.textContent = "Checking…";
       note.hidden = true;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 8000);
@@ -178,11 +451,14 @@
         set("status-api-version", String(data.api || data.version || "—"));
         metrics.hidden = false;
         badge.textContent = "Operational";
+        statusRow.classList.remove("is-down");
         statusRow.classList.add("is-ok");
       } catch {
+        for (const id of ["latency", "uptime", "version"]) set(`status-api-${id}`, "—");
         badge.textContent = "Unreachable";
         note.textContent = "Could not reach the API from here. It may be down, or your network or an extension may be blocking it. The launcher will keep retrying on its own.";
         note.hidden = false;
+        statusRow.classList.remove("is-ok");
         statusRow.classList.add("is-down");
       } finally {
         clearTimeout(timer);
@@ -226,7 +502,7 @@
         if (asset && link) link.href = asset.browser_download_url;
         if (asset && key === preferred && !mobile) {
           primary.href = asset.browser_download_url;
-          hint.textContent = `Version ${version} · ${(asset.size / 1e6).toFixed(1)} MB · Free forever, GPL-3.0.`;
+          hint.textContent = `Version ${version} · ${(asset.size / 1e6).toFixed(1)} MB · Free and open source`;
         }
       }
     })
