@@ -38,7 +38,7 @@
     const img = new Image();
     img.onload = () => done(img);
     img.onerror = fail;
-    img.src = `assets/blocks/${name}.png?v=0.1.13zm`;
+    img.src = `assets/blocks/${name}.png?v=0.1.13zp`;
   }));
 
   const blockScale = () => (innerWidth < 720 ? 2 : innerWidth < 2400 ? 3 : 4);
@@ -252,9 +252,8 @@
         document.getElementById(tab.getAttribute("aria-controls")).hidden = !on && !phone.matches;
       });
       if (i !== from && !phone.matches && !still.matches) {
-        const by = (i > from ? 1 : -1) * 14;
         const panel = document.getElementById(tabs[i].getAttribute("aria-controls"));
-        panel.querySelectorAll(".window, .panel-text").forEach((el) => el.animate([{ opacity: 0, transform: `translateY(${by}px)` }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }));
+        panel.querySelectorAll(".window, .panel-text").forEach((el) => el.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }));
       }
       if (phone.matches && !swiped) {
         const left = panels.children[i].offsetLeft - panels.children[0].offsetLeft;
@@ -403,30 +402,45 @@
     const viewer = document.createElement("dialog");
     viewer.className = "viewer";
     viewer.setAttribute("aria-label", "Screenshot");
-    viewer.innerHTML = `<img alt="" decoding="sync" draggable="false">
+    viewer.innerHTML = `<div class="viewer-shade"></div><img alt="" decoding="sync" draggable="false">
       <button type="button" class="viewer-close" aria-label="Close">${icon("M1 1h1v1h1v1h1v1h1V3h1V2h1V1h1v1H7v1H6v1H5v1h1v1h1v1h1v1H7V7H6V6H5V5H4v1H3v1H2v1H1V7h1V6h1V5h1V4H3V3H2V2H1z")}</button>
       <div class="viewer-zoom"><button type="button" data-zoom="out" aria-label="Zoom out">${icon("M1 4h7v1H1z")}</button><output aria-live="polite">100%</output><button type="button" data-zoom="in" aria-label="Zoom in">${icon("M4 1h1v3h3v1H5v3H4V5H1V4h3z")}</button></div>`;
     document.body.append(viewer);
     const pic = viewer.querySelector("img");
+    const shade = viewer.querySelector(".viewer-shade");
     const level = viewer.querySelector("output");
     const [less, more] = viewer.querySelectorAll("[data-zoom]");
     const MAX = 5;
     let zoom = 1;
     let x = 0;
     let y = 0;
-    const place = (smooth) => {
+    // Measured once per opening: asking again on every finger movement would
+    // make the browser lay out the page each time.
+    let wide = 0;
+    let high = 0;
+    const size = () => { wide = pic.offsetWidth; high = pic.offsetHeight; };
+    let shown = "";
+    const place = (smooth, busy) => {
       // Never let an edge of the picture come further in than the window's edge.
-      const roomX = Math.max(0, (pic.offsetWidth * zoom - innerWidth) / 2);
-      const roomY = Math.max(0, (pic.offsetHeight * zoom - innerHeight) / 2);
+      const roomX = Math.max(0, (wide * zoom - innerWidth) / 2);
+      const roomY = Math.max(0, (high * zoom - innerHeight) / 2);
       x = Math.max(-roomX, Math.min(roomX, x));
       y = Math.max(-roomY, Math.min(roomY, y));
       pic.classList.toggle("is-smooth", Boolean(smooth));
       pic.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+      const text = `${Math.round(zoom * 100)}%`;
+      // The number waits until the fingers rest; drawing it costs frames.
+      if (busy || text === shown) return;
+      shown = text;
       viewer.classList.toggle("is-zoomed", zoom > 1);
-      level.textContent = `${Math.round(zoom * 100)}%`;
+      level.textContent = text;
       less.disabled = zoom <= 1;
       more.disabled = zoom >= MAX;
     };
+    // Fingers report more often than the screen refreshes; draw once per frame.
+    let queued = 0;
+    const placeSoon = () => { queued ||= requestAnimationFrame(() => { queued = 0; place(false, true); }); };
+    const settleNow = () => { cancelAnimationFrame(queued); queued = 0; };
     // Zoom around a point on the screen, so what is under the finger stays there.
     const zoomTo = (next, px = innerWidth / 2, py = innerHeight / 2, smooth = true) => {
       next = Math.max(1, Math.min(MAX, next));
@@ -444,11 +458,10 @@
       const from = source.getBoundingClientRect();
       const dx = from.left + from.width / 2 - (pic.offsetLeft + pic.offsetWidth / 2);
       const dy = from.top + from.height / 2 - (pic.offsetTop + pic.offsetHeight / 2);
-      const size = from.width / pic.offsetWidth;
-      return { transform: `translate(${dx}px, ${dy}px) scale(${size})`, borderRadius: `${parseFloat(getComputedStyle(source).borderTopLeftRadius) / size}px` };
+      return { transform: `translate(${dx}px, ${dy}px) scale(${from.width / pic.offsetWidth})` };
     };
-    const SHADE = "rgba(6, 8, 13, 0.97)";
-    const CLEAR = "rgba(6, 8, 13, 0)";
+    // Only transform and opacity may change in here: phones move those on the
+    // graphics chip, anything else is painted again for every frame.
     const open = (shot) => {
       source = shot;
       leaving = false;
@@ -459,32 +472,35 @@
       pic.alt = shot.alt;
       zoom = 1;
       x = y = 0;
-      viewer.style.backgroundColor = "";
+      shade.style.opacity = "";
       viewer.classList.remove("is-leaving");
       viewer.showModal();
+      size();
       place();
       if (still.matches) return;
       const how = { duration: 380, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
       shot.style.visibility = "hidden";
       pic.animate([spot(), { transform: "none" }], how);
-      viewer.animate([{ backgroundColor: CLEAR }, { backgroundColor: SHADE }], how);
+      shade.animate([{ opacity: 0 }, { opacity: 1 }], how);
     };
     const close = () => {
       if (!viewer.open || leaving) return;
       if (still.matches) return viewer.close();
       leaving = true;
+      settleNow();
       const at = source.getBoundingClientRect();
       const seen = at.width && at.bottom > 0 && at.top < innerHeight && at.right > 0 && at.left < innerWidth;
       const how = { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" };
       const now = getComputedStyle(pic).transform;
-      const shade = getComputedStyle(viewer).backgroundColor;
+      const dim = getComputedStyle(shade).opacity;
       pic.getAnimations().forEach((a) => a.cancel());
-      viewer.getAnimations().forEach((a) => a.cancel());
+      shade.getAnimations().forEach((a) => a.cancel());
       pic.classList.remove("is-smooth");
       viewer.classList.add("is-leaving");
       const moves = [
         pic.animate(seen ? [{ transform: now }, spot()] : [{ transform: now, opacity: 1 }, { transform: "scale(0.94)", opacity: 0 }], how),
-        viewer.animate([{ backgroundColor: shade }, { backgroundColor: CLEAR }], how),
+        shade.animate([{ opacity: dim }, { opacity: 0 }], how),
+        ...[...viewer.querySelectorAll(".viewer-close, .viewer-zoom")].map((el) => el.animate([{ opacity: 1 }, { opacity: 0 }], { ...how, duration: 160 })),
       ];
       const done = () => { if (viewer.open) viewer.close(); moves.forEach((a) => a.cancel()); };
       moves[0].finished.then(done, () => {});
@@ -554,20 +570,21 @@
         x = now.x - innerWidth / 2 - ((start.x - innerWidth / 2 - start.px) * next) / start.zoom;
         y = now.y - innerHeight / 2 - ((start.y - innerHeight / 2 - start.py) * next) / start.zoom;
         zoom = next;
-        place();
+        placeSoon();
       } else if (zoom > 1) {
         x = start.px + now.x - start.x;
         y = start.py + now.y - start.y;
-        viewer.classList.add("is-dragging");
-        place();
+        if (e.pointerType === "mouse") viewer.classList.add("is-dragging");
+        placeSoon();
       } else if (e.pointerType !== "mouse") {
         pic.classList.remove("is-smooth");
         pic.style.transform = `translateY(${now.y - start.y}px)`;
-        viewer.style.backgroundColor = `rgba(6, 8, 13, ${0.97 - Math.min(0.5, Math.abs(now.y - start.y) / 500)})`;
+        shade.style.opacity = 1 - Math.min(0.5, Math.abs(now.y - start.y) / 500);
       }
     });
     const lift = (e) => {
       if (!fingers.has(e.pointerId)) return;
+      settleNow();
       const now = grip();
       const pinched = start.gap > 0;
       fingers.delete(e.pointerId);
@@ -577,10 +594,10 @@
         start = { ...grip(), zoom, px: x, py: y, onPicture: start.onPicture };
         return;
       }
-      if (e.type === "pointercancel") { viewer.style.backgroundColor = ""; return place(true); }
+      if (e.type === "pointercancel") { shade.style.opacity = ""; return place(true); }
       if (moved) {
         if (zoom === 1 && !pinched && e.pointerType !== "mouse" && Math.abs(now.y - start.y) > 90 && Math.abs(now.y - start.y) > Math.abs(now.x - start.x)) return close();
-        viewer.style.backgroundColor = "";
+        shade.style.opacity = "";
         return place(true);
       }
       // Close on the click that follows, or it would land on the page behind.
@@ -599,7 +616,7 @@
       viewer.classList.remove("is-dragging");
       if (source) source.style.visibility = "";
     });
-    addEventListener("resize", () => { if (viewer.open) place(); });
+    addEventListener("resize", () => { if (viewer.open) { size(); place(); } });
   }
 
   // ---- One scroll, one screen. Only with a mouse or trackpad on a desktop-size
