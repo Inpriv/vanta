@@ -1,25 +1,25 @@
 # Performance
 
-All numbers are real measurements of the v0.1.6 release binary
+All numbers are real measurements of the v0.1.13 release binary
 (`Vanta-linux-x86_64.tar.gz` from the GitHub release) taken with [`scripts/bench.sh`](../scripts/bench.sh).
 
 **Machine:** Intel Core i5-12500H laptop (12 cores / 16 threads), 16 GB RAM,
 NVMe SSD, NVIDIA GPU with the proprietary 615.78 driver, Arch Linux
 (kernel 7.2), GNOME on Wayland (Vanta running through XWayland/EGL).
-Measured on 2026-10-28.
+Measured on 2026-12-23.
 
 ## Results
 
 | Metric | Target | Measured | |
 | --- | --- | --- | --- |
-| Cold start → first painted frame | < 200 ms (aim < 100 ms) | **134 ms** median (128–150 ms, 15 runs) | ✅ |
-| Process start → exit right after first frame (wall clock) | — | 168 ms median | |
-| Idle CPU | none | **0** clock ticks over 5 s | ✅ |
-| Idle memory, Vanta's own (anonymous) | < 60 MB | **28 MiB** (GPU renderer) | ✅ |
-| Idle memory, whole process RSS | < 60 MB | **148 MiB** GPU renderer | ⚠️ see below |
-| Release binary (Linux x86_64) | < 20 MB | **28.4 MiB** | ❌ see below |
-| Install vanilla 26.3 from scratch | — | 5,215 files / 610 MB in **8.9 s** median (8.5–9.0 s, 5 runs; network-bound, ≈ 65 MB/s line) | |
-| Install vanilla 1.20.1 from scratch | — | 3,629 files / 733 MB in **10.0 s** (network-bound) | |
+| Cold start → first painted frame | < 200 ms (aim < 100 ms) | **141 ms** median (136–154 ms, 15 runs) | ✅ |
+| Process start → exit right after first frame (wall clock) | — | 180 ms median | |
+| Idle CPU | none | **0** clock ticks between 3 s and 40 s after start | ✅ |
+| Idle memory, Vanta's own (anonymous) | < 60 MB | **79 MiB** (GPU renderer) | ❌ see below |
+| Idle memory, whole process RSS | < 60 MB | **200 MiB** GPU renderer | ❌ see below |
+| Release binary (Linux x86_64) | < 20 MB | **29.5 MiB** | ❌ see below |
+| Install vanilla 26.3 from scratch | — | 5,217 files / 613 MB in **9.0 s** median (8.8–9.5 s, 3 runs; network-bound, ≈ 65 MB/s line) | |
+| Install vanilla 1.20.1 from scratch | — | 3,629 files / 733 MB in **10.0 s** (v0.1.6, network-bound) | |
 | Re-verify an installed version before launch | — | **0.02 s** (26.3) · **0.01 s** (1.20.1) | |
 | Animations | 60 fps | GPU-rendered; durations 120–260 ms, no layout work during animation | ✅ |
 
@@ -28,25 +28,25 @@ Measured on 2026-10-28.
 The UI is compiled to native code by Slint, fonts and icons are embedded, and
 nothing that touches the network or scans the disk runs before the first frame:
 instances, accounts and update checks load on the Tokio runtime afterwards and
-stream into the UI. The 134 ms are measured inside the process from `main()` to
+stream into the UI. The 141 ms are measured inside the process from `main()` to
 the end of the first `AfterRendering` callback of the OpenGL renderer, so they
 include creating the GPU context. (Slint only reports rendering callbacks for
 OpenGL, so this benchmark measures the default GPU renderer.)
 
 ### Memory
 
-Per mapping (GPU renderer, `/proc/<pid>/smaps`):
+Vanta's own (anonymous) memory settles at 78–79 MiB within three seconds and
+stays there (GPU renderer, `/proc/<pid>/smaps`, 3440×1440 display):
 
-| Mapping | RSS |
+| Mapping | Anonymous memory |
 | --- | --- |
-| NVIDIA driver (`libnvidia-gpucomp`, `libnvidia-eglcore`, `/dev/nvidiactl`, EGL) | ≈ 50 MiB |
-| Mesa (`libLLVM`, `libgallium`), loaded during EGL device probing | ≈ 17 MiB |
-| Vanta binary (clean, shared file pages) | ≈ 20 MiB |
-| Heap and other anonymous memory (Vanta + driver) | ≈ 27 MiB |
+| Heap (Vanta and the GPU driver share it) | ≈ 44 MiB |
+| Other anonymous mappings | ≈ 23 MiB |
+| Private pages of the NVIDIA driver, Mesa and LLVM | ≈ 7 MiB |
 
-So the RSS target is missed **because of the GPU driver**, not Vanta: the app's
-own memory is about 28 MiB, and with **Settings → Appearance → Software
-rendering** the whole process used 43 MiB RSS in the v0.1.0 measurement. Memory-saving measures in the
+The rest of the 200 MiB RSS is mostly shared library pages: the proportional
+share (PSS) is 79 MiB. This is well above the 28 MiB measured for v0.1.6. The
+cause has not been investigated yet. Memory-saving measures in the
 app itself:
 
 - Modrinth icons are decoded off the UI thread and downscaled to 96 px; skin
@@ -57,7 +57,7 @@ app itself:
 
 ### Binary size
 
-The Linux binary is 28.4 MiB (stripped, fat LTO, `panic = "abort"`); it was
+The Linux binary is 29.5 MiB (stripped, fat LTO, `panic = "abort"`); it was
 25.9 MiB in v0.1.0.
 `cargo bloat` shows the size is spread across many medium-sized parts rather
 than one outlier: Rust std (1.5 MiB), Slint core/backend/renderers (≈ 2 MiB),
