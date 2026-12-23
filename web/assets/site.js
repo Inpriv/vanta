@@ -38,7 +38,7 @@
     const img = new Image();
     img.onload = () => done(img);
     img.onerror = fail;
-    img.src = `assets/blocks/${name}.png?v=0.1.13p`;
+    img.src = `assets/blocks/${name}.png?v=0.1.13r`;
   }));
 
   const blockScale = () => (innerWidth < 720 ? 2 : innerWidth < 2400 ? 3 : 4);

@@ -16,6 +16,7 @@ Measured on 2026-12-23.
 | Process start → exit right after first frame (wall clock) | — | 180 ms median | |
 | Idle CPU | none | **0** clock ticks between 3 s and 40 s after start | ✅ |
 | Idle memory, Vanta's own (anonymous) | < 60 MB | **79 MiB** (GPU renderer) | ❌ see below |
+| Idle memory, Vanta's own, without the GPU driver | < 60 MB | **11 MiB** (software renderer) | ✅ |
 | Idle memory, whole process RSS | < 60 MB | **200 MiB** GPU renderer | ❌ see below |
 | Release binary (Linux x86_64) | < 20 MB | **29.5 MiB** | ❌ see below |
 | Install vanilla 26.3 from scratch | — | 5,217 files / 613 MB in **9.0 s** median (8.8–9.5 s, 3 runs; network-bound, ≈ 65 MB/s line) | |
@@ -45,9 +46,15 @@ stays there (GPU renderer, `/proc/<pid>/smaps`, 3440×1440 display):
 | Private pages of the NVIDIA driver, Mesa and LLVM | ≈ 7 MiB |
 
 The rest of the 200 MiB RSS is mostly shared library pages: the proportional
-share (PSS) is 79 MiB. This is well above the 28 MiB measured for v0.1.6. The
-cause has not been investigated yet. Memory-saving measures in the
-app itself:
+share (PSS) is 79 MiB. Nearly all of it comes with GPU rendering: with
+**Settings → Appearance → Software rendering** the same build uses 11 MiB of
+its own memory and 43 MiB RSS in total. The website shows both figures.
+
+An earlier version of this page listed 28 MiB for v0.1.6. Measured again on
+2026-12-23 on the same machine, the v0.1.6 binary also uses 78–79 MiB, so the
+difference comes from the graphics environment and not from Vanta.
+
+Memory-saving measures in the app itself:
 
 - Modrinth icons are decoded off the UI thread and downscaled to 96 px; skin
   heads are 8×8 pixels; the in-memory image cache is bounded.
