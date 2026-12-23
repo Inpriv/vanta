@@ -38,7 +38,7 @@
     const img = new Image();
     img.onload = () => done(img);
     img.onerror = fail;
-    img.src = `assets/blocks/${name}.png?v=0.1.13zp`;
+    img.src = `assets/blocks/${name}.png?v=0.1.13zr`;
   }));
 
   const blockScale = () => (innerWidth < 720 ? 2 : innerWidth < 2400 ? 3 : 4);
@@ -980,32 +980,74 @@
     label.textContent = os === "windows" ? "Download for Windows" : "Download for Linux";
   }
 
-  fetch("https://api.github.com/repos/Inpriv/vanta/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+  const RELEASES = "https://github.com/Inpriv/vanta/releases";
+  const numberOf = (release) => String(release.tag_name || "").replace(/^v/, "");
+  const fileOf = (release, key) => {
+    const files = release.assets || [];
+    return files.find((a) => matchers[key](a.name))
+      // The first releases only had the Linux archive under its versioned name.
+      || (key === "linux" ? files.find((a) => /-x86_64-linux\.tar\.gz$/.test(a.name)) : undefined);
+  };
+
+  const picker = document.getElementById("version");
+
+  // Point the download section at one release.
+  const offer = (release, latest) => {
+    const version = numberOf(release);
+    const date = new Date(release.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    document.getElementById("release-line").textContent = picker.hidden ? `Version ${version}, ${date}` : date;
+    // Microsoft sign-in arrived in 0.1.13.
+    const signIn = version.localeCompare("0.1.13", "en", { numeric: true }) >= 0;
+    const note = document.getElementById("release-note");
+    note.textContent = `Older version${signIn ? "" : " without Microsoft sign-in"}. Vanta will offer to update.`;
+    note.hidden = release === latest;
+    for (const key of Object.keys(matchers)) {
+      const link = document.querySelector(`[data-asset="${key}"]`);
+      // Never leave a button on another version than the one that was picked.
+      if (link) link.href = fileOf(release, key)?.browser_download_url || `${RELEASES}/tag/${release.tag_name}`;
+    }
+  };
+
+  fetch("https://api.github.com/repos/Inpriv/vanta/releases?per_page=100", { headers: { Accept: "application/vnd.github+json" } })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then((release) => {
-      const version = String(release.tag_name || "").replace(/^v/, "");
-      document.getElementById("release-line").textContent = `Version ${version} · released ${new Date(release.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}.`;
+    .then((all) => {
+      const releases = all
+        .filter((r) => !r.draft && !r.prerelease)
+        .sort((a, b) => numberOf(b).localeCompare(numberOf(a), "en", { numeric: true }));
+      const latest = releases[0];
+      if (!latest) return;
+      const version = numberOf(latest);
+      offer(latest, latest);
+
+      // The big button at the top always stays on the newest version.
+      const file = preferred && !mobile && fileOf(latest, preferred);
+      if (file) {
+        primary.href = file.browser_download_url;
+        hint.textContent = `Version ${version} · ${(file.size / 1e6).toFixed(1)} MB · Free and open source`;
+      }
+
+      if (releases.length > 1) {
+        const select = picker.querySelector("select");
+        select.replaceChildren(...releases.map((r) => new Option(`Version ${numberOf(r)}`, r.tag_name)));
+        select.value = latest.tag_name;
+        select.addEventListener("change", () => offer(releases.find((r) => r.tag_name === select.value) || latest, latest));
+        picker.hidden = false;
+        document.getElementById("older").hidden = true;
+        offer(latest, latest);
+      }
+
       // Keep the SoftwareApplication structured data at the released version.
       const ld = document.getElementById("ld-json");
       if (ld) {
         try {
           const data = JSON.parse(ld.textContent);
           const app = (data["@graph"] || []).find((node) => node["@type"] === "SoftwareApplication");
-          if (app && version) {
+          if (app) {
             app.softwareVersion = version;
-            app.dateModified = release.published_at ? String(release.published_at).slice(0, 10) : app.dateModified;
+            app.dateModified = String(latest.published_at).slice(0, 10);
             ld.textContent = JSON.stringify(data);
           }
         } catch { /* static fallback is fine */ }
-      }
-      for (const [key, test] of Object.entries(matchers)) {
-        const asset = (release.assets || []).find((a) => test(a.name));
-        const link = document.querySelector(`[data-asset="${key}"]`);
-        if (asset && link) link.href = asset.browser_download_url;
-        if (asset && key === preferred && !mobile) {
-          primary.href = asset.browser_download_url;
-          hint.textContent = `Version ${version} · ${(asset.size / 1e6).toFixed(1)} MB · Free and open source`;
-        }
       }
     })
     .catch(() => { /* Links already point at the releases page. */ });
