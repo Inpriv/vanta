@@ -201,15 +201,12 @@ details p { margin: 0 0 20px; max-width: 62ch; }
 
 /* Status: rows in the same rhythm as the questions beside them. */
 .status-now { display: flex; align-items: center; gap: 14px; margin: 0; font: 600 26px/1.2 var(--pixel); }
-.status-dot { flex: none; width: 32px; height: 32px; background: url("blocks/stone.png") center / 100% 100%; image-rendering: pixelated; }
-.is-ok .status-dot { background-image: url("blocks/slime.png"); animation: slime 420ms var(--ease-out); }
-@keyframes slime { 0% { transform: scale(1.22, 0.72); } 45% { transform: scale(0.9, 1.12); } 75% { transform: scale(1.05, 0.96); } }
+/* The status slime: a tiny voxel model that site.js draws. The canvas is larger
+   than its place in the row, so there is air above it to jump into. */
+.slime { flex: none; width: 63px; height: 72px; margin: -30px -9px -4px -10px; cursor: pointer; }
 .is-ok .status-now { color: var(--ok); }
-.is-down .status-dot { background-image: url("blocks/magma.png"); }
 .is-down .status-now { color: #ff8a4c; }
-.status-row.is-checking .status-dot { animation: status-pulse 900ms steps(2, jump-none) infinite; }
-@keyframes status-pulse { to { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .status-row .status-dot { animation: none !important; } }
+
 .status-lead, .status-note { margin: 10px 0 0; color: var(--muted); max-width: 48ch; }
 .status-metrics { margin: 14px 0 0; }
 .status-metrics div { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }

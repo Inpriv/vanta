@@ -38,7 +38,7 @@
     const img = new Image();
     img.onload = () => done(img);
     img.onerror = fail;
-    img.src = `assets/blocks/${name}.png?v=0.1.13r`;
+    img.src = `assets/blocks/${name}.png?v=0.1.13ze`;
   }));
 
   const blockScale = () => (innerWidth < 720 ? 2 : innerWidth < 2400 ? 3 : 4);
@@ -410,6 +410,183 @@
   addEventListener("resize", mark);
   mark();
 
+  // ---- The status slime. A real little 3D model: a darker cube inside a
+  // see-through one, both covered in square texels and lit per side. It turns
+  // towards the pointer, hops when the API answers and is made of magma when
+  // it doesn't. It only draws while it is on screen.
+  const makeSlime = (canvas, row) => {
+    const W = 124, H = 142, UNIT = 25, GROUND = 124, WIDTH = 1.25, HEIGHT = 1.25;
+    const ctx = canvas.getContext("2d");
+    // The jelly is painted solid on its own sheet and then laid over the core
+    // see-through, so overlapping texels don't add up.
+    const sheet = document.createElement("canvas");
+    const jelly = sheet.getContext("2d");
+    let pen = ctx;
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const N = 8;
+    const FACES = [
+      // name, light, normal, and the corner + axes that texels run along
+      { n: [0, 1, 0], light: 1, at: (u, v) => [u, 1, v] },
+      { n: [0, 0, 1], light: 0.8, at: (u, v) => [u, -v, 1] },
+      { n: [1, 0, 0], light: 0.62, at: (u, v) => [1, -v, -u] },
+      { n: [-1, 0, 0], light: 0.62, at: (u, v) => [-1, -v, u] },
+      { n: [0, 0, -1], light: 0.8, at: (u, v) => [-u, -v, -1] },
+    ];
+    // Each side gets its own patchy texture from a fixed seed.
+    const texture = (seed, shades) => FACES.map((_, f) => {
+      const rnd = random(seed + f * 131);
+      const t = Array.from({ length: N * N }, () => shades[Math.floor(rnd() * shades.length)]);
+      for (let k = 0; k < 9; k++) {
+        const x = Math.floor(rnd() * (N - 1)), y = Math.floor(rnd() * (N - 1)), wide = rnd() < 0.5, c = shades[Math.floor(rnd() * shades.length)];
+        t[y * N + x] = c;
+        t[wide ? y * N + x + 1 : (y + 1) * N + x] = c;
+      }
+      return t;
+    });
+    const G = {
+      ok: { shell: [[150, 232, 124], [140, 221, 115], [161, 240, 135], [130, 208, 106]], core: [[92, 178, 68], [83, 165, 61], [102, 190, 77], [75, 151, 55]], eye: [20, 48, 16], pupil: [6, 20, 5] },
+      wait: { shell: [[176, 180, 190], [167, 171, 181], [186, 190, 200], [158, 162, 172]], core: [[98, 102, 110], [91, 95, 103], [105, 109, 117], [84, 88, 96]], eye: [34, 36, 42], pupil: [16, 17, 21] },
+      down: { shell: [[74, 26, 20], [62, 21, 17], [86, 31, 23], [54, 18, 15]], glow: [[255, 138, 30], [255, 178, 56], [226, 92, 20]], eye: [255, 190, 64], pupil: [196, 74, 14] },
+    };
+    for (const k in G) {
+      G[k].shellTex = texture(7, G[k].shell);
+      if (G[k].core) G[k].coreTex = texture(57, G[k].core);
+    }
+    // Glowing seams wander across the magma, staying clear of the face.
+    G.down.shellTex.forEach((t, f) => {
+      const rnd = random(900 + f * 17);
+      for (const start of [1, 6]) {
+        let y = start;
+        for (let x = 0; x < N; x++) {
+          if (rnd() < 0.45) y = Math.max(0, Math.min(N - 1, y + (rnd() < 0.5 ? -1 : 1)));
+          if (f === 1) continue;
+          t[y * N + x] = G.down.glow[Math.floor(rnd() * 3)];
+        }
+      }
+      // The face side only smoulders in two corners.
+      if (f === 1) [[0, 0], [1, 0], [0, 1], [7, 6], [7, 7], [6, 7], [7, 5]].forEach(([x, y], k) => { t[y * N + x] = G.down.glow[k % 3]; });
+    });
+
+    let yaw = -0.55, pitch = 0.42, wantYaw = yaw, wantPitch = pitch;
+    let watched = -1e9, glanceAt = 0, hopAt = -1e9, nextHop = 1500, running = 0, visible = false;
+    const mood = () => (row.classList.contains("is-ok") ? "ok" : row.classList.contains("is-down") ? "down" : "wait");
+
+    const draw = (lift, squash) => {
+      const dpr = Math.min(3, devicePixelRatio || 1);
+      if (canvas.width !== Math.round(W * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const look = G[mood()];
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const wide = WIDTH / Math.sqrt(squash);
+      const spin = ([x, y, z]) => [x * cy + z * sy, y, -x * sy + z * cy];
+      const project = (point) => {
+        const [x, y, z] = spin(point);
+        return [W / 2 + x * UNIT * wide, GROUND - lift - ((y + 1) * HEIGHT * squash * cp - z * wide * sp) * UNIT];
+      };
+      // Shadow, smaller while in the air.
+      ctx.fillStyle = `rgba(0, 0, 0, ${0.42 - lift * 0.012})`;
+      ctx.beginPath();
+      ctx.ellipse(W / 2, GROUND, UNIT * 1.32 * WIDTH * (1 - lift * 0.014), UNIT * 0.6 * WIDTH * (1 - lift * 0.014), 0, 0, 7);
+      ctx.fill();
+
+      const quad = (at, u0, v0, u1, v1, half, low, c, light) => {
+        const corner = (u, v) => { const [x, y, z] = at(u, v); return project([x * half, y * half + low, z * half]); };
+        const p = [corner(u0, v0), corner(u1, v0), corner(u1, v1), corner(u0, v1)];
+        pen.fillStyle = `rgb(${c[0] * light}, ${c[1] * light}, ${c[2] * light})`;
+        pen.beginPath();
+        p.forEach(([x, y], k) => (k ? pen.lineTo(x, y) : pen.moveTo(x, y)));
+        pen.fill();
+      };
+      const facing = (f) => { const [, y, z] = spin(f.n); return y * sp + z * cp > 0.001; };
+      const box = (tex, half, low, front) => FACES.forEach((f, i) => {
+        if (facing(f) !== front) return;
+        const step = 2 / N, over = 0.012; // tiny overlap, so no hairlines show
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          quad(f.at, -1 + x * step, -1 + y * step, Math.min(1, -1 + (x + 1) * step + over), Math.min(1, -1 + (y + 1) * step + over), half, low, tex[i][y * N + x], f.light);
+        }
+      });
+      const face = (half, low, deep) => {
+        if (!facing(FACES[1])) return;
+        const at = (u, v) => [u, -v, deep];
+        const s = 2 / N;
+        const px = (x, y, w, h, c) => quad(at, -1 + x * s, -1 + y * s, -1 + (x + w) * s, -1 + (y + h) * s, half, low, c, 1);
+        px(1, 2, 2, 2, look.eye); px(5, 2, 2, 2, look.eye);
+        px(yaw > 0.12 ? 2 : 1, 3, 1, 1, look.pupil); px(yaw > 0.12 ? 6 : 5, 3, 1, 1, look.pupil);
+        if (look === G.down) { px(3, 5, 2, 1, look.eye); px(2, 6, 1, 1, look.eye); px(5, 6, 1, 1, look.eye); } else px(3, 5, 2, 1, look.eye);
+      };
+      if (look.coreTex) {
+        const layer = (front, alpha) => {
+          sheet.width = canvas.width;
+          sheet.height = canvas.height;
+          jelly.setTransform(dpr, 0, 0, dpr, 0, 0);
+          pen = jelly;
+          box(look.shellTex, 1, 0, front);
+          pen = ctx;
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(sheet, 0, 0, W, H);
+          ctx.globalAlpha = 1;
+        };
+        layer(false, 0.72);
+        box(look.coreTex, 0.7, -0.06, true);
+        face(0.7, -0.06, 1.04);
+        layer(true, 0.4);
+        // Seen through the jelly the eyes would fade: bring them back up a bit.
+        ctx.globalAlpha = 0.55;
+        face(0.7, -0.06, 1.04);
+        ctx.globalAlpha = 1;
+      } else {
+        box(look.shellTex, 1, 0, true);
+        face(1, 0, 1.01);
+      }
+    };
+    // Hop: crouch, fly, land flat, wobble. Returns height and squash.
+    const pose = (t) => {
+      if (t < 0 || t > 1150) return [0, 1];
+      if (t < 160) return [0, 1 - 0.2 * Math.sin((t / 160) * Math.PI / 2)];
+      if (t < 620) { const k = (t - 160) / 460; return [4 * k * (1 - k) * 21, 1.1 - 0.06 * k]; }
+      const k = (t - 620) / 530;
+      return [0, 1 - 0.3 * Math.exp(-4 * k) * Math.cos(k * 11)];
+    };
+    const hop = () => { if (!still.matches && performance.now() - hopAt > 1150) { hopAt = performance.now(); wake(); } };
+    const frame = (now) => {
+      running = 0;
+      if (!visible || document.hidden) return;
+      const state = mood();
+      if (!still.matches) {
+        if (state === "ok" && now > nextHop) { hop(); nextHop = now + 4200 + Math.random() * 3800; }
+        // Nobody to watch: look around.
+        if (now - watched > 4000 && now > glanceAt) {
+          wantYaw = (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.4);
+          wantPitch = 0.36 + Math.random() * 0.16;
+          glanceAt = now + 1600 + Math.random() * 2200;
+        }
+      }
+      yaw += (wantYaw - yaw) * 0.13;
+      pitch += (wantPitch - pitch) * 0.13;
+      const [lift, squash] = pose(now - hopAt);
+      const breath = still.matches ? 0 : Math.sin(now / (state === "down" ? 900 : 520)) * (state === "down" ? 0.045 : 0.018);
+      draw(lift, squash + breath);
+      if (!still.matches || Math.abs(wantYaw - yaw) > 0.004) wake();
+    };
+    const wake = () => { if (!running && visible) running = requestAnimationFrame(frame); };
+
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch" || !visible) return;
+      const box = canvas.getBoundingClientRect();
+      const dx = e.clientX - (box.left + box.width / 2);
+      const dy = e.clientY - (box.top + box.height * 0.6);
+      wantYaw = Math.max(-0.68, Math.min(0.68, Math.atan2(dx, 300)));
+      wantPitch = Math.max(0.22, Math.min(0.62, 0.42 + dy / 1600));
+      watched = performance.now();
+      wake();
+    }, { passive: true });
+    canvas.addEventListener("click", hop);
+    document.addEventListener("visibilitychange", wake);
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); }).observe(canvas);
+    new MutationObserver(wake).observe(row, { attributes: true, attributeFilter: ["class"] });
+  };
+
   // Status board: live health of the cosmetics API, checked from the browser.
   // The response never contains anything sensitive: status, version, uptime.
   const statusRow = document.getElementById("status-api");
@@ -466,6 +643,8 @@
         stamp();
       }
     };
+    makeSlime(document.getElementById("slime"), statusRow);
+
     refresh.hidden = false;
     refresh.addEventListener("click", check);
     // Refresh only while the tab is visible; the fetch is tiny but pointless in the background.
