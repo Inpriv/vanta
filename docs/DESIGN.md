@@ -62,6 +62,8 @@ Vanta's look is built around its pixel-art block icons:
 
 Inter (SIL OFL 1.1) in Regular, Medium, SemiBold and Bold, and Pixelify Sans (SIL OFL 1.1) in Regular and SemiBold.
 
+The bundled Pixelify Sans files have their standard ligatures (`liga`) turned off: the joined "fi" reads as an "A", so "files" looked like "Ales". Turn them off again when updating the font.
+
 | Token | Size | Typical weight |
 | --- | --- | --- |
 | `caption` | 12 px | 500–600 |
