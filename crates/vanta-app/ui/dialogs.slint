@@ -504,6 +504,39 @@ export component ConfirmDialog inherits Modal {
     }
 }
 
+export component DeleteInstanceDialog inherits Modal {
+    in-out property <bool> open-state;
+    in property <string> instance-name;
+    callback confirmed(bool);
+    private property <bool> back-up: true;
+    // Opting out never carries over to the next instance.
+    changed open-state => {
+        if root.open-state { root.back-up = true; }
+    }
+    open: open-state;
+    title: "Delete " + root.instance-name + "?";
+    subtitle: "The instance folder, including worlds, screenshots and mods, will be removed. This cannot be undone. World backups are kept.";
+    dismiss => { root.open-state = false; }
+    Checkbox { text: "Back up its worlds first"; checked <=> root.back-up; }
+    HorizontalLayout {
+        spacing: Space.s2;
+        alignment: end;
+        Button {
+            text: "Cancel";
+            kind: ButtonKind.ghost;
+            clicked => { root.open-state = false; }
+        }
+        Button {
+            text: "Delete instance";
+            kind: ButtonKind.danger;
+            clicked => {
+                root.confirmed(root.back-up);
+                root.open-state = false;
+            }
+        }
+    }
+}
+
 export component IconDialog inherits Modal {
     in-out property <bool> open-state;
     in property <string> current;

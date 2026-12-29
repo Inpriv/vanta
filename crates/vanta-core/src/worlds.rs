@@ -135,6 +135,17 @@ impl Worlds {
         self.write_backup(world, false)
     }
 
+    /// Back up every world and return how many there were. Stops at the first
+    /// world that cannot be backed up.
+    pub fn back_up_all(&self) -> Result<usize> {
+        let mut n = 0;
+        for world in self.list().iter().filter(|w| w.exists) {
+            self.back_up(&world.name)?;
+            n += 1;
+        }
+        Ok(n)
+    }
+
     fn write_backup(&self, world: &str, safety: bool) -> Result<Backup> {
         let src = self.saves.join(checked(world)?);
         if !src.is_dir() {
@@ -283,10 +294,7 @@ fn write_zip(src: &Path, root: &str, out: &Path) -> Result<()> {
                 std::io::copy(&mut BufReader::new(file), &mut zip).map_err(Error::io_at(&path))?;
             } else {
                 // Better no backup than one that silently misses files.
-                return Err(Error::World(format!(
-                    "{} is a link and cannot be backed up",
-                    path.display()
-                )));
+                return Err(Error::World(format!("{rel} is a link and cannot be backed up")));
             }
         }
     }
@@ -399,6 +407,20 @@ mod tests {
     }
 
     #[test]
+    fn backs_up_every_existing_world() {
+        let f = fixture();
+        assert_eq!(f.worlds.back_up_all().unwrap(), 0);
+        write_world(&f, "a", "one");
+        write_world(&f, "b", "one");
+        let gone = write_world(&f, "gone", "one");
+        f.worlds.back_up("gone").unwrap();
+        std::fs::remove_dir_all(gone).unwrap();
+
+        assert_eq!(f.worlds.back_up_all().unwrap(), 2);
+        assert!(f.worlds.list().iter().all(|w| w.backups.len() == 1));
+    }
+
+    #[test]
     fn deleted_worlds_are_listed_and_restorable() {
         let f = fixture();
         write_world(&f, "w", "one");
@@ -458,6 +480,7 @@ mod tests {
         let dir = write_world(&f, "w", "one");
         std::os::unix::fs::symlink("/etc/hostname", dir.join("link")).unwrap();
         assert!(f.worlds.back_up("w").is_err());
+        assert!(f.worlds.back_up_all().is_err());
         assert_eq!(std::fs::read_dir(f.worlds.backups.join("w")).unwrap().count(), 0);
     }
 }

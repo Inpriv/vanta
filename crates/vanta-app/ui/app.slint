@@ -8,7 +8,7 @@ import { BrowsePage } from "pages/browse.slint";
 import { CosmeticsPage } from "pages/cosmetics.slint";
 import { SettingsPage } from "pages/settings.slint";
 import {
-    CreateInstanceDialog, ProjectDialog, RenameDialog, ConfirmDialog, IconDialog, LoginDialog, AccountsDialog,
+    CreateInstanceDialog, ProjectDialog, RenameDialog, ConfirmDialog, DeleteInstanceDialog, IconDialog, LoginDialog, AccountsDialog,
     ExportDialog, CrashDialog, UpdateDialog, Console, Toast
 } from "dialogs.slint";
 import { Palette } from "std-widgets.slint";
@@ -181,12 +181,10 @@ export component AppWindow inherits Window {
             value <=> root.rename-value;
             submit(name) => { App.rename-instance(App.selected-id, name); }
         }
-        ConfirmDialog {
+        DeleteInstanceDialog {
             open-state <=> root.delete-open;
-            title: "Delete " + App.selected.name + "?";
-            subtitle: "The instance folder, including worlds, screenshots and mods, will be removed. This cannot be undone. World backups are kept.";
-            confirm-text: "Delete instance";
-            confirmed => { App.delete-instance(App.selected-id); }
+            instance-name: App.selected.name;
+            confirmed(back-up) => { App.delete-instance(App.selected-id, back-up); }
         }
         ConfirmDialog {
             open-state <=> root.restore-open;
