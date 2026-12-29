@@ -64,7 +64,7 @@ pub fn bind(ctrl: &Ctrl, ui: &AppWindow) {
     });
 }
 
-fn worlds(ctrl: &Ctrl, id: &str) -> Worlds {
+pub fn worlds(ctrl: &Ctrl, id: &str) -> Worlds {
     let l = &ctrl.shared.launcher;
     Worlds::new(
         &l.instances.dir(id),
@@ -78,8 +78,40 @@ pub fn is_busy(ctrl: &Ctrl, id: &str) -> bool {
     ctrl.shared.worlds_busy.lock().unwrap().as_deref() == Some(id)
 }
 
-/// Run one operation at a time, never while the game may be writing.
+/// Reserve the worlds of `id`, or tell the user why that is not possible now:
+/// one operation at a time, and never while the game may be writing.
 /// Called on the UI thread, like `launch::play`, so the two cannot interleave.
+pub fn begin(ctrl: &Ctrl, id: &str, world: &str) -> bool {
+    let Some(ui) = ctrl.ui.upgrade() else { return false };
+    if super::launch::is_active(ctrl, id) {
+        ctrl.error("Close the game first.");
+        return false;
+    }
+    {
+        let mut busy = ctrl.shared.worlds_busy.lock().unwrap();
+        if busy.is_some() {
+            ctrl.toast("Wait for the world backup or restore to finish");
+            return false;
+        }
+        *busy = Some(id.to_owned());
+    }
+    let app = ui.global::<App>();
+    app.set_worlds_busy(true);
+    app.set_worlds_busy_name(world.into());
+    true
+}
+
+/// Release what [`begin`] reserved.
+pub fn end(ctrl: &Ctrl) {
+    *ctrl.shared.worlds_busy.lock().unwrap() = None;
+    ctrl.with_ui(|ui| {
+        let app = ui.global::<App>();
+        app.set_worlds_busy(false);
+        app.set_worlds_busy_name(Default::default());
+    });
+}
+
+/// Run one operation on the worlds of the selected instance.
 fn run(
     ctrl: &Ctrl,
     world: &str,
@@ -87,33 +119,15 @@ fn run(
     f: impl FnOnce(&Worlds) -> vanta_core::Result<()> + Send + 'static,
 ) {
     let Some(ui) = ctrl.ui.upgrade() else { return };
-    let app = ui.global::<App>();
-    let id = app.get_selected_id().to_string();
-    if super::launch::is_active(ctrl, &id) {
-        ctrl.error("Close the game before changing its worlds or backups.");
+    let id = ui.global::<App>().get_selected_id().to_string();
+    if !begin(ctrl, &id, world) {
         return;
     }
-    {
-        let mut busy = ctrl.shared.worlds_busy.lock().unwrap();
-        if busy.is_some() {
-            ctrl.toast("Another backup is still running");
-            return;
-        }
-        *busy = Some(id.clone());
-    }
-    app.set_worlds_busy(true);
-    app.set_worlds_busy_name(world.into());
-
     let ctrl = ctrl.clone();
     ctrl.clone().spawn(async move {
         let w = worlds(&ctrl, &id);
         let res = tokio::task::spawn_blocking(move || f(&w)).await;
-        *ctrl.shared.worlds_busy.lock().unwrap() = None;
-        ctrl.with_ui(|ui| {
-            let app = ui.global::<App>();
-            app.set_worlds_busy(false);
-            app.set_worlds_busy_name(Default::default());
-        });
+        end(&ctrl);
         match res {
             Ok(Ok(())) => ctrl.toast(done),
             Ok(Err(e)) => ctrl.error(e),

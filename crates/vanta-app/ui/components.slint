@@ -944,6 +944,9 @@ export component Modal inherits Rectangle {
                         wrap: word-wrap;
                     }
                     if root.subtitle != "": Text {
+                        // An explicit width, so that wrapped lines count
+                        // towards the height of the dialog.
+                        width: dialog.width - 2 * Space.s6 - (root.closable ? 34px + Space.s3 : 0px);
                         text: root.subtitle;
                         color: Theme.text-muted;
                         font-size: Type.body;

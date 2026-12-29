@@ -159,7 +159,8 @@ export global App {
     callback create-instance(string, string, int, string, string);
     callback rename-instance(string, string);
     callback duplicate-instance(string);
-    callback delete-instance(string);
+    // The flag asks for a backup of every world first.
+    callback delete-instance(string, bool);
     callback open-instance-folder(string);
     callback set-instance-icon(string, string);
     callback save-instance(InstanceItem);

@@ -274,28 +274,41 @@ pub fn bind(ctrl: &Ctrl, ui: &AppWindow) {
 
     app.on_delete_instance({
         let ctrl = ctrl.clone();
-        move |id| {
-            if ctrl.shared.running.lock().unwrap().contains_key(id.as_str()) {
-                ctrl.error("Stop the game before deleting this instance.");
-                return;
-            }
-            if super::worlds::is_busy(&ctrl, &id) {
-                ctrl.error("Wait for the world backup or restore to finish.");
+        move |id, back_up| {
+            let id = id.to_string();
+            if !super::worlds::begin(&ctrl, &id, "") {
                 return;
             }
             let ctrl = ctrl.clone();
             ctrl.with_ui(|ui| ui.global::<App>().set_page(Page::Instances));
+            if back_up {
+                ctrl.toast("Backing up worlds before deleting");
+            }
             ctrl.clone().spawn(async move {
                 let store = ctrl.shared.launcher.instances.clone();
-                let id2 = id.to_string();
-                match tokio::task::spawn_blocking(move || store.delete(&id2)).await {
-                    Ok(Ok(())) => {
-                        ctrl.toast("Instance deleted");
-                        reload(&ctrl);
-                    }
-                    Ok(Err(e)) => ctrl.error(format!("Could not delete: {e}")),
+                let worlds = super::worlds::worlds(&ctrl, &id);
+                let res = tokio::task::spawn_blocking(move || {
+                    // Nothing is deleted unless every world was backed up.
+                    let saved = if back_up {
+                        worlds.back_up_all().map_err(|e| format!("Not deleted: {e}"))?
+                    } else {
+                        0
+                    };
+                    store.delete(&id).map_err(|e| format!("Could not delete: {e}"))?;
+                    Ok::<_, String>(saved)
+                })
+                .await;
+                super::worlds::end(&ctrl);
+                match res {
+                    Ok(Ok(saved)) => ctrl.toast(match saved {
+                        0 => "Instance deleted".to_owned(),
+                        1 => "Instance deleted, 1 world backed up".to_owned(),
+                        n => format!("Instance deleted, {n} worlds backed up"),
+                    }),
+                    Ok(Err(e)) => ctrl.error(e),
                     Err(e) => ctrl.error(e),
                 }
+                reload(&ctrl);
             });
         }
     });
