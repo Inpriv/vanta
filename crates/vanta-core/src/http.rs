@@ -8,10 +8,11 @@ pub const USER_AGENT: &str = concat!(
     " (+https://github.com/Inpriv/vanta)"
 );
 
-/// Install rustls' `ring` crypto provider (smaller than the aws-lc default).
+/// Install rustls' `aws-lc-rs` crypto provider, which supports post-quantum key
+/// exchange (`ring` does not).
 /// Safe to call any number of times.
 pub fn install_crypto_provider() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 }
 
 /// Shared HTTP client: rustls, HTTP/2, connection pooling.
