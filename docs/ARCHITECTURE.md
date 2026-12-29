@@ -40,6 +40,7 @@ packaging/        Icons, .desktop, AppStream metainfo, NSIS script, PKGBUILDs, s
 | `accounts` | Account list on disk, secrets through a `SecretStore` trait (the app uses the OS keychain). |
 | `instance` | Instance model and store. |
 | `loaders` | Fabric/Quilt (meta API profiles) and Forge/NeoForge (installer + processors, legacy installers). |
+| `worlds` | Singleplayer worlds: listing, zip backups (kept outside the instance) and restoring. |
 | `content` | Mods/resource packs/shaders of an instance; enable/disable; Modrinth metadata. |
 | `mrpack` | `.mrpack` import/export with path and host validation. |
 | `launcher` | Orchestration from an instance id to a running game. |

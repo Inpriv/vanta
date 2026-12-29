@@ -83,6 +83,12 @@ impl Paths {
         self.root.join("instances")
     }
 
+    /// World backups of an instance. Outside its directory, so that deleting
+    /// the instance keeps them.
+    pub fn world_backups_dir(&self, instance_id: &str) -> PathBuf {
+        self.root.join("backups").join(instance_id)
+    }
+
     pub fn cache_dir(&self) -> PathBuf {
         self.root.join("cache")
     }

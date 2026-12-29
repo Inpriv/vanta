@@ -69,6 +69,17 @@ export struct ContentItem {
     updating: bool,
 }
 
+// A world, or one of its backups (listed right below it).
+export struct WorldItem {
+    world: string,
+    // False when the world was deleted and only backups are left.
+    exists: bool,
+    is-backup: bool,
+    file-name: string,
+    title: string,
+    subtitle: string,
+}
+
 export struct JavaItem {
     path: string,
     label: string,
@@ -148,7 +159,8 @@ export global App {
     callback create-instance(string, string, int, string, string);
     callback rename-instance(string, string);
     callback duplicate-instance(string);
-    callback delete-instance(string);
+    // The flag asks for a backup of every world first.
+    callback delete-instance(string, bool);
     callback open-instance-folder(string);
     callback set-instance-icon(string, string);
     callback save-instance(InstanceItem);
@@ -183,6 +195,19 @@ export global App {
     callback update-all-content();
     callback check-content-updates();
     callback add-local-content();
+
+    // ---- worlds of the selected instance ----
+    // Tab of the instance page: 0 content · 1 worlds · 2 settings
+    in-out property <int> instance-tab: 0;
+    in property <[WorldItem]> worlds;
+    in property <bool> worlds-loading;
+    in property <bool> worlds-busy;
+    in property <string> worlds-busy-name;
+    callback refresh-worlds();
+    callback back-up-world(string);
+    callback restore-world(string, string);
+    callback delete-world-backup(string, string);
+    callback open-backups-folder();
 
     // ---- browse (Modrinth) ----
     in-out property <string> browse-query;

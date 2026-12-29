@@ -320,52 +320,62 @@ export component Toggle inherits Rectangle {
     }
 }
 
-export component Checkbox inherits HorizontalLayout {
+export component Checkbox inherits Rectangle {
     in-out property <bool> checked;
     in property <string> text;
     callback toggled(bool);
-    spacing: Space.s2;
-    alignment: start;
 
-    box := Rectangle {
-        width: 18px;
-        height: 18px;
-        y: (parent.height - self.height) / 2;
-        border-radius: 2px;
-        background: root.checked ? Theme.accent : Theme.surface-2;
-        border-width: fs.has-focus ? 2px : 1px;
-        border-color: fs.has-focus ? Theme.focus-ring : (root.checked ? Theme.accent : Theme.border-strong);
-        animate background, border-color { duration: Motion.fast; easing: Motion.out; }
-        if root.checked: Icon {
-            source: @image-url("icons/px/check.png");
-            size: 14px;
-            colorize: Theme.on-accent;
-        }
-        fs := FocusScope {
-            key-pressed(e) => {
-                if e.text == " " {
-                    root.checked = !root.checked;
-                    root.toggled(root.checked);
-                    return accept;
+    function toggle() {
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+    }
+
+    row := HorizontalLayout {
+        spacing: Space.s2;
+        alignment: start;
+        box := Rectangle {
+            width: 18px;
+            height: 18px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 2px;
+            background: root.checked ? Theme.accent : Theme.surface-2;
+            border-width: fs.has-focus ? 2px : 1px;
+            border-color: fs.has-focus ? Theme.focus-ring : (root.checked ? Theme.accent : Theme.border-strong);
+            animate background, border-color { duration: Motion.fast; easing: Motion.out; }
+            if root.checked: Icon {
+                source: @image-url("icons/px/check.png");
+                size: 14px;
+                colorize: Theme.on-accent;
+            }
+            fs := FocusScope {
+                key-pressed(e) => {
+                    if e.text == " " {
+                        root.toggle();
+                        return accept;
+                    }
+                    reject
                 }
-                reject
             }
         }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Type.body;
+            vertical-alignment: center;
+        }
     }
-    Text {
-        text: root.text;
-        color: Theme.text;
-        font-size: Type.body;
-        vertical-alignment: center;
-    }
+    // Box and label, not the empty space after them.
     TouchArea {
-        width: 0;
+        x: 0;
+        width: min(parent.width, row.preferred-width);
         mouse-cursor: pointer;
+        clicked => { root.toggle(); }
     }
     accessible-role: checkbox;
     accessible-checkable: true;
     accessible-checked: checked;
     accessible-label: text;
+    accessible-action-default => { root.toggle(); }
 }
 
 export component Slider inherits Rectangle {
@@ -944,6 +954,9 @@ export component Modal inherits Rectangle {
                         wrap: word-wrap;
                     }
                     if root.subtitle != "": Text {
+                        // An explicit width, so that wrapped lines count
+                        // towards the height of the dialog.
+                        width: dialog.width - 2 * Space.s6 - (root.closable ? 34px + Space.s3 : 0px);
                         text: root.subtitle;
                         color: Theme.text-muted;
                         font-size: Type.body;

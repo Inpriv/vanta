@@ -53,6 +53,9 @@ pub enum Error {
     #[error("instance: {0}")]
     Instance(String),
 
+    #[error("{0}")]
+    World(String),
+
     #[error("operation cancelled")]
     Cancelled,
 }

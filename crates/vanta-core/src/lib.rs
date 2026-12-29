@@ -21,5 +21,6 @@ pub mod mrpack;
 pub mod paths;
 pub mod rules;
 pub mod version;
+pub mod worlds;
 
 pub use error::{Error, Result};
