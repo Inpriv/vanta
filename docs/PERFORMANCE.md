@@ -71,17 +71,20 @@ than one outlier: Rust std (1.5 MiB), Slint core/backend/renderers (≈ 2 MiB),
 Slint-generated UI code, the text stack (skrifa, harfrust, swash, parley),
 the SVG stack that Slint's GPU renderer requires (usvg, resvg, tiny-skia,
 ≈ 0.9 MiB), D-Bus for accessibility, keychain and portals (zbus, zvariant,
-dbus, accesskit), winit with X11 and Wayland, Tokio, rustls/ring, HTTP/2 and
-image decoders.
+dbus, accesskit), winit with X11 and Wayland, Tokio, rustls/aws-lc,
+HTTP/2 and image decoders.
 
 What was done:
 
 | Change | Effect |
 | --- | --- |
-| rustls with `ring` instead of `aws-lc-rs` | removes the aws-lc C library |
 | Inter subset to Latin ranges | 1.65 MB → 0.59 MB of embedded fonts |
 | `opt-level = "s"` for dependencies that are not on a hot path; Vanta's core, Tokio, TLS, hashing, compression and JSON stay at `opt-level = 3` | −1.3 MiB |
 | No `regex` (simple log level filter), no zopfli, no GIF decoding, `arboard` without image support | −0.3 MiB |
+
+rustls used `ring` until 0.23.48 deprecated it for lacking post-quantum key
+exchange. Its replacement `aws-lc-rs` adds the aws-lc C library, about 0.7 MiB
+(measured on a minimal Linux release binary).
 
 For reference, building *everything* with `opt-level = "z"` still gives
 21.4 MiB, so reaching 20 MiB on Linux would mean dropping something users

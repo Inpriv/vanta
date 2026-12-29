@@ -32,7 +32,9 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.rustls]
 opt-level = 3
-[profile.release.package.ring]
+[profile.release.package.aws-lc-rs]
+opt-level = 3
+[profile.release.package.aws-lc-sys]
 opt-level = 3
 [profile.release.package.sha1]
 opt-level = 3
