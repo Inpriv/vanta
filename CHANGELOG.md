@@ -2,6 +2,18 @@
 
 All notable changes to Vanta are documented here. The format follows [Conventional Commits](https://www.conventionalcommits.org/).
 
+## Unreleased
+
+### New features
+
+- **World backups**: a new Worlds tab on every instance backs up a world with one click, restores it later and deletes old backups; the current world is saved before a restore, so you can undo it
+- Deleting an instance backs up its worlds first, unless you untick it; if a world cannot be backed up, nothing is deleted
+- Backups are normal zip files kept outside the instance, so they are still there after you delete it
+
+### Fixes
+
+- Checkboxes now react to mouse clicks: the Snapshots and Old versions filters and the export options only worked with the keyboard
+
 ## 0.1.13 (2026-12-23)
 
 Microsoft sign-in is here. Sign in with the account that owns Minecraft: Java Edition to play with online servers, your own skin and Realms. This release also brings Vanta in line with Mojang's rules for third-party launchers.
