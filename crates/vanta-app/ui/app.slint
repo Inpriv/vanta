@@ -1,5 +1,5 @@
 import { Theme, Type, Space, Radius, Motion } from "theme.slint";
-import { App, Page } from "state.slint";
+import { App, Page, WorldItem } from "state.slint";
 import { TitleBar, Sidebar, ResizeHandles } from "shell.slint";
 import { HomePage } from "pages/home.slint";
 import { InstancesPage } from "pages/instances.slint";
@@ -60,6 +60,9 @@ export component AppWindow inherits Window {
     private property <string> rename-value;
     private property <bool> delete-open;
     private property <bool> icon-open;
+    private property <WorldItem> backup;
+    private property <bool> restore-open;
+    private property <bool> delete-backup-open;
     private property <bool> export-open;
 
     frame := Rectangle {
@@ -137,6 +140,14 @@ export component AppWindow inherits Window {
                             pick-icon => { root.icon-open = true; }
                             export => { root.export-open = true; }
                             delete => { root.delete-open = true; }
+                            restore-world(w) => {
+                                root.backup = w;
+                                root.restore-open = true;
+                            }
+                            delete-backup(w) => {
+                                root.backup = w;
+                                root.delete-backup-open = true;
+                            }
                         }
                     }
                     PageHost {
@@ -173,9 +184,23 @@ export component AppWindow inherits Window {
         ConfirmDialog {
             open-state <=> root.delete-open;
             title: "Delete " + App.selected.name + "?";
-            subtitle: "The instance folder, including worlds, screenshots and mods, will be removed. This cannot be undone.";
+            subtitle: "The instance folder, including worlds, screenshots and mods, will be removed. This cannot be undone. World backups are kept.";
             confirm-text: "Delete instance";
             confirmed => { App.delete-instance(App.selected-id); }
+        }
+        ConfirmDialog {
+            open-state <=> root.restore-open;
+            title: "Restore " + root.backup.world + "?";
+            subtitle: root.backup.exists ? "The world goes back to " + root.backup.title + ". Vanta backs up the current world first, so you can undo this." : "The world comes back as it was on " + root.backup.title + ".";
+            confirm-text: "Restore world";
+            confirmed => { App.restore-world(root.backup.world, root.backup.file-name); }
+        }
+        ConfirmDialog {
+            open-state <=> root.delete-backup-open;
+            title: "Delete this backup?";
+            subtitle: "The backup of " + root.backup.world + " from " + root.backup.title + " will be removed. This cannot be undone.";
+            confirm-text: "Delete backup";
+            confirmed => { App.delete-world-backup(root.backup.world, root.backup.file-name); }
         }
         IconDialog {
             open-state <=> root.icon-open;

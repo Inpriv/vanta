@@ -147,6 +147,7 @@ pub fn bind(ctrl: &Ctrl, ui: &AppWindow) {
             }
             app.set_content_kind(0);
             app.invoke_refresh_content();
+            app.invoke_refresh_worlds();
         }
     });
 
@@ -247,6 +248,10 @@ pub fn bind(ctrl: &Ctrl, ui: &AppWindow) {
     app.on_duplicate_instance({
         let ctrl = ctrl.clone();
         move |id| {
+            if super::worlds::is_busy(&ctrl, &id) {
+                ctrl.error("Wait for the world backup or restore to finish.");
+                return;
+            }
             let ctrl = ctrl.clone();
             ctrl.clone().spawn(async move {
                 let store = ctrl.shared.launcher.instances.clone();
@@ -272,6 +277,10 @@ pub fn bind(ctrl: &Ctrl, ui: &AppWindow) {
         move |id| {
             if ctrl.shared.running.lock().unwrap().contains_key(id.as_str()) {
                 ctrl.error("Stop the game before deleting this instance.");
+                return;
+            }
+            if super::worlds::is_busy(&ctrl, &id) {
+                ctrl.error("Wait for the world backup or restore to finish.");
                 return;
             }
             let ctrl = ctrl.clone();

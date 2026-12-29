@@ -12,7 +12,7 @@ use vanta_core::download::Progress;
 use vanta_core::launch::GameEvent;
 use vanta_core::launcher::{GlobalLaunchSettings, Stage};
 
-use super::{Ctrl, console, instances};
+use super::{Ctrl, console, instances, worlds};
 use crate::format;
 use crate::settings::CloseBehavior;
 use crate::{App, AppWindow, ProgressInfo};
@@ -69,7 +69,17 @@ pub fn bind(ctrl: &Ctrl, ui: &AppWindow) {
     });
 }
 
+/// Whether the instance is starting or running.
+pub fn is_active(ctrl: &Ctrl, id: &str) -> bool {
+    let l = ctrl.shared.launch.lock().unwrap();
+    (l.active && l.instance_id == id) || ctrl.shared.running.lock().unwrap().contains_key(id)
+}
+
 fn play(ctrl: &Ctrl, id: String) {
+    if worlds::is_busy(ctrl, &id) {
+        ctrl.toast("Wait for the world backup or restore to finish");
+        return;
+    }
     {
         let mut l = ctrl.shared.launch.lock().unwrap();
         if l.active {
@@ -151,9 +161,6 @@ async fn run(ctrl: &Ctrl, id: &str) -> anyhow::Result<()> {
         .launcher
         .launch(id, auth, &global, &progress, &on_stage)
         .await?;
-    // The game is up: the launch phase is over (the UI switches to "Playing").
-    ctrl.shared.launch.lock().unwrap().active = false;
-
     // Hand the kill switch to the UI, stream events here.
     let (kill_tx, kill_rx) = tokio::sync::oneshot::channel();
     ctrl.shared.running.lock().unwrap().insert(
@@ -163,6 +170,9 @@ async fn run(ctrl: &Ctrl, id: &str) -> anyhow::Result<()> {
             kill: Some(kill_tx),
         },
     );
+    // The game is up: the launch phase is over (the UI switches to "Playing").
+    // Only now, so the instance never looks idle in between.
+    ctrl.shared.launch.lock().unwrap().active = false;
     console::start_session(ctrl, id);
     instances::reload(ctrl);
     ctrl.with_ui(move |ui| {
@@ -216,6 +226,7 @@ async fn finish(ctrl: &Ctrl, id: &str, code: Option<i32>, crashed: bool, report:
     }
     console::flush_soon(ctrl);
     instances::reload(ctrl);
+    worlds::refresh(ctrl, id.to_owned());
 
     if crashed {
         console::show_crash(ctrl, code, report).await;

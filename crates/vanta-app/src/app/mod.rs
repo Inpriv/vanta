@@ -14,6 +14,7 @@ mod launch;
 mod prefs;
 mod update;
 mod window;
+mod worlds;
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -46,6 +47,8 @@ pub struct Shared {
     pub content: Mutex<content::ContentState>,
     pub cosmetics: Mutex<cosmetics::CosmeticsState>,
     pub update: Mutex<Option<update::Release>>,
+    /// Instance whose worlds are being backed up or restored.
+    pub worlds_busy: Mutex<Option<String>>,
     pub quit_when_idle: std::sync::atomic::AtomicBool,
 }
 
@@ -67,6 +70,7 @@ impl Shared {
             content: Mutex::default(),
             cosmetics: Mutex::default(),
             update: Mutex::default(),
+            worlds_busy: Mutex::default(),
             quit_when_idle: Default::default(),
         }
     }
@@ -132,6 +136,7 @@ pub fn setup(ui: &AppWindow, shared: Arc<Shared>, rt: tokio::runtime::Handle) ->
     accounts::bind(&ctrl, ui);
     browse::bind(&ctrl, ui);
     content::bind(&ctrl, ui);
+    worlds::bind(&ctrl, ui);
     cosmetics::bind(&ctrl, ui);
     console::bind(&ctrl, ui);
     launch::bind(&ctrl, ui);

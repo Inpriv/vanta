@@ -1,6 +1,6 @@
 import { Theme, Type, Space, Radius, Motion } from "../theme.slint";
 import { Button, ButtonKind, IconButton, Icon, TextField, Toggle, Slider, Segmented, Select, Card, InstanceIcon, Skeleton, Badge, Spinner, FieldRow, Divider, SectionTitle, ScrollArea } from "../components.slint";
-import { App, Page, InstanceItem, ContentItem } from "../state.slint";
+import { App, Page, InstanceItem, ContentItem, WorldItem } from "../state.slint";
 import { PlayControl } from "../play.slint";
 
 component ContentRow inherits Rectangle {
@@ -151,6 +151,132 @@ component ContentTab inherits VerticalLayout {
                 padding: Space.s2;
                 alignment: start;
                 for item in App.content: ContentRow { item: item; }
+            }
+        }
+    }
+}
+
+component WorldRow inherits Rectangle {
+    in property <WorldItem> item;
+    callback restore();
+    callback delete-backup();
+    height: item.is-backup ? 48px : 60px;
+    border-radius: Radius.md;
+    background: ta.has-hover ? Theme.surface-2 : transparent;
+    animate background { duration: Motion.fast; }
+    ta := TouchArea { }
+    HorizontalLayout {
+        padding-left: root.item.is-backup ? Space.s8 : Space.s3;
+        padding-right: Space.s3;
+        spacing: Space.s3;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: root.item.is-backup ? @image-url("../icons/px/clock.png") : @image-url("../icons/px/box.png");
+            size: 18px;
+            colorize: root.item.is-backup ? Theme.text-faint : Theme.text-muted;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.item.title;
+                color: root.item.is-backup ? Theme.text-muted : Theme.text;
+                font-size: root.item.is-backup ? Type.small : Type.body;
+                font-weight: 500;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.subtitle;
+                color: Theme.text-faint;
+                font-size: Type.small;
+                overflow: elide;
+            }
+        }
+        if !root.item.is-backup && App.worlds-busy && App.worlds-busy-name == root.item.world: Spinner {
+            y: (parent.height - self.height) / 2;
+        }
+        if !root.item.is-backup && root.item.exists: Button {
+            y: (parent.height - self.height) / 2;
+            height: 30px;
+            text: "Back up";
+            enabled: !App.worlds-busy && !App.selected.running;
+            clicked => { App.back-up-world(root.item.world); }
+        }
+        if root.item.is-backup: Button {
+            y: (parent.height - self.height) / 2;
+            height: 30px;
+            text: "Restore";
+            enabled: !App.worlds-busy && !App.selected.running;
+            clicked => { root.restore(); }
+        }
+        if root.item.is-backup: IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: @image-url("../icons/px/trash.png");
+            label: "Delete backup";
+            hover-tint: Theme.danger;
+            clicked => { root.delete-backup(); }
+        }
+    }
+}
+
+component WorldsTab inherits VerticalLayout {
+    callback restore(WorldItem);
+    callback delete-backup(WorldItem);
+    spacing: Space.s4;
+    HorizontalLayout {
+        spacing: Space.s2;
+        Text {
+            horizontal-stretch: 1;
+            text: App.selected.running ? "Close the game to back up or restore its worlds." : "Backups are kept even if you delete the instance.";
+            color: Theme.text-muted;
+            font-size: Type.small;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Button {
+            text: "Backups";
+            icon: @image-url("../icons/px/folder.png");
+            has-icon: true;
+            clicked => { App.open-backups-folder(); }
+        }
+    }
+    Card {
+        vertical-stretch: 1;
+        min-height: 200px;
+        if App.worlds-loading: VerticalLayout {
+            padding: Space.s4;
+            spacing: Space.s3;
+            alignment: start;
+            for i in 4: Skeleton { height: 44px; }
+        }
+        if !App.worlds-loading && App.worlds.length == 0: VerticalLayout {
+            alignment: center;
+            spacing: Space.s2;
+            Text {
+                text: "No worlds yet";
+                horizontal-alignment: center;
+                color: Theme.text;
+                font-family: Type.pixel;
+                font-weight: 600;
+            }
+            Text {
+                text: "Worlds you create in the game show up here.";
+                horizontal-alignment: center;
+                color: Theme.text-muted;
+                font-size: Type.small;
+            }
+        }
+        if !App.worlds-loading && App.worlds.length > 0: ScrollArea {
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                padding: Space.s2;
+                alignment: start;
+                for item in App.worlds: WorldRow {
+                    item: item;
+                    restore => { root.restore(item); }
+                    delete-backup => { root.delete-backup(item); }
+                }
             }
         }
     }
@@ -382,7 +508,8 @@ export component InstancePage inherits Rectangle {
     callback pick-icon();
     callback export();
     callback delete();
-    in-out property <int> tab: 0;
+    callback restore-world(WorldItem);
+    callback delete-backup(WorldItem);
     private property <bool> launching: App.launch-progress.active && App.launch-instance-id == App.selected.id;
 
     VerticalLayout {
@@ -441,8 +568,13 @@ export component InstancePage inherits Rectangle {
         }
 
         Segmented {
-            options: ["Content", "Settings"];
-            current <=> root.tab;
+            options: ["Content", "Worlds", "Settings"];
+            current <=> App.instance-tab;
+            selected(i) => {
+                if i == 1 {
+                    App.refresh-worlds();
+                }
+            }
         }
 
         Rectangle {
@@ -450,9 +582,15 @@ export component InstancePage inherits Rectangle {
             content-tab := ContentTab {
                 width: parent.width;
                 height: parent.height;
-                visible: root.tab == 0;
+                visible: App.instance-tab == 0;
             }
-            if root.tab == 1: SettingsTab {
+            if App.instance-tab == 1: WorldsTab {
+                width: parent.width;
+                height: parent.height;
+                restore(w) => { root.restore-world(w); }
+                delete-backup(w) => { root.delete-backup(w); }
+            }
+            if App.instance-tab == 2: SettingsTab {
                 width: parent.width;
                 height: parent.height;
                 draft: App.selected;
