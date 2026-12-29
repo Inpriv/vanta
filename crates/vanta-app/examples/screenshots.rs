@@ -431,6 +431,36 @@ fn main() {
         app.set_console_open(console);
         render(&window, &out.join(format!("{name}.png")));
     }
+    if only.as_deref().is_none_or(|o| o == "worlds") {
+        let world = |name: &str, subtitle: &str| WorldItem {
+            world: name.into(),
+            exists: true,
+            title: name.into(),
+            subtitle: subtitle.into(),
+            ..Default::default()
+        };
+        let backup = |name: &str, title: &str, subtitle: &str| WorldItem {
+            is_backup: true,
+            file_name: "backup.zip".into(),
+            title: title.into(),
+            ..world(name, subtitle)
+        };
+        app.set_worlds(ModelRc::new(VecModel::from(vec![
+            world("New World", "Played 2 hours ago · 184 MB · 2 backups"),
+            backup("New World", "Dec 28, 2026 at 18:04", "yesterday · 96.2 MB"),
+            backup(
+                "New World",
+                "Dec 21, 2026 at 20:31",
+                "8 days ago · 81.7 MB · saved before a restore",
+            ),
+            world("Creative Testing", "Played 5 days ago · 32.4 MB · no backups"),
+        ])));
+        app.set_page(Page::Instance);
+        app.set_console_open(false);
+        app.set_instance_tab(1);
+        render(&window, &out.join("worlds.png"));
+        app.set_instance_tab(0);
+    }
     // Play states on the instance page and home.
     if only.as_deref().is_none_or(|o| o == "launching") {
         app.set_page(Page::Instance);
